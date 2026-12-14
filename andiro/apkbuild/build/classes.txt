@@ -1,0 +1,13 @@
+build/classes/com/mercedes/demo/home/CarWidgetProvider.class
+build/classes/com/mercedes/demo/home/MainActivity$1.class
+build/classes/com/mercedes/demo/home/MainActivity$2.class
+build/classes/com/mercedes/demo/home/MainActivity.class
+build/classes/com/mercedes/demo/home/R$color.class
+build/classes/com/mercedes/demo/home/R$drawable.class
+build/classes/com/mercedes/demo/home/R$id.class
+build/classes/com/mercedes/demo/home/R$layout.class
+build/classes/com/mercedes/demo/home/R$mipmap.class
+build/classes/com/mercedes/demo/home/R$string.class
+build/classes/com/mercedes/demo/home/R$style.class
+build/classes/com/mercedes/demo/home/R$xml.class
+build/classes/com/mercedes/demo/home/R.class

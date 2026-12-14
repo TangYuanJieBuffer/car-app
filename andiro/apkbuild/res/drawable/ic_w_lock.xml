@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 门锁：半圆锁梁 + 实心圆角锁体 + 钥匙孔。视口 = 墨迹外框，1 单位 = 1 参考像素 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="11.3dp"
+    android:height="15.6dp"
+    android:viewportWidth="35"
+    android:viewportHeight="48">
+
+    <!-- 锁梁：半圆拱，粗 5，两脚插入锁体 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M6,20.5 V14 A11,11 0 0 1 28,14 V20.5"
+        android:strokeColor="#ffffffff"
+        android:strokeLineCap="butt"
+        android:strokeWidth="5" />
+
+    <!-- 锁体：实心圆角矩形 + 钥匙孔挖空 -->
+    <path
+        android:fillColor="#ffffffff"
+        android:fillType="evenOdd"
+        android:pathData="M5,18.5 H29 A5,5 0 0 1 34,23.5 V42.5 A5,5 0 0 1 29,47.5 H5 A5,5 0 0 1 0,42.5 V23.5 A5,5 0 0 1 5,18.5 Z M15.9,28.2 H18.1 A2.5,2.5 0 0 1 20.6,30.7 V35.1 A2.5,2.5 0 0 1 18.1,37.6 H15.9 A2.5,2.5 0 0 1 13.4,35.1 V30.7 A2.5,2.5 0 0 1 15.9,28.2 Z" />
+</vector>

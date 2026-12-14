@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#00000000">
+
+    <ImageView
+        android:id="@+id/w_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_bg" />
+
+    <ImageView
+        android:id="@+id/w_car"
+        android:layout_width="145dp"
+        android:layout_height="57dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginBottom="50dp"
+        android:layout_marginEnd="10dp"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_car" />
+
+    <TextView
+        android:id="@+id/w_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="7dp"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-light"
+        android:includeFontPadding="false"
+        android:singleLine="true"
+        android:text="E 300 L 豪华型轿车"
+        android:textColor="#ffffffff"
+        android:textSize="20.5sp" />
+
+    <LinearLayout
+        android:id="@+id/w_row2"
+        android:layout_width="wrap_content"
+        android:layout_height="18dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="18dp"
+        android:layout_marginTop="39dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/w_pin"
+            android:layout_width="12dp"
+            android:layout_height="11dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_w_pin" />
+
+        <TextView
+            android:id="@+id/w_mileage"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="7.5dp"
+            android:fontFamily="sans-serif-light"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.06"
+            android:singleLine="true"
+            android:text="-- 公里"
+            android:textColor="#ffffffff"
+            android:textSize="15sp" />
+
+        <ImageView
+            android:layout_width="1.5dp"
+            android:layout_height="12dp"
+            android:layout_marginStart="9dp"
+            android:layout_marginEnd="9dp"
+            android:background="#5affffff"
+            android:contentDescription="@null" />
+
+        <TextView
+            android:id="@+id/w_batt"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-light"
+            android:includeFontPadding="false"
+            android:singleLine="true"
+            android:text="--%"
+            android:textColor="#b3ffffff"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/w_sync"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginBottom="38dp"
+        android:layout_marginEnd="16dp"
+        android:fontFamily="sans-serif-light"
+        android:includeFontPadding="false"
+        android:singleLine="true"
+        android:text="同步于 --"
+        android:textColor="#9effffff"
+        android:textSize="9.5sp" />
+
+    <LinearLayout
+        android:id="@+id/w_actions"
+        android:layout_width="match_parent"
+        android:layout_height="28dp"
+        android:layout_gravity="bottom"
+        android:layout_marginBottom="4.5dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginStart="9dp"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/w_btn_lock"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageView
+                android:layout_width="11.3dp"
+                android:layout_height="15.6dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_w_lock" />
+        </FrameLayout>
+
+        <ImageView
+            android:layout_width="1.5dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center_vertical"
+            android:background="#3cffffff"
+            android:contentDescription="@null" />
+
+        <FrameLayout
+            android:id="@+id/w_btn_door"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageView
+                android:layout_width="17.8dp"
+                android:layout_height="12.0dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_w_door" />
+        </FrameLayout>
+
+        <ImageView
+            android:layout_width="1.5dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center_vertical"
+            android:background="#3cffffff"
+            android:contentDescription="@null" />
+
+        <FrameLayout
+            android:id="@+id/w_btn_window"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageView
+                android:layout_width="12.6dp"
+                android:layout_height="15.9dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_w_window" />
+        </FrameLayout>
+
+        <ImageView
+            android:layout_width="1.5dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center_vertical"
+            android:background="#3cffffff"
+            android:contentDescription="@null" />
+
+        <FrameLayout
+            android:id="@+id/w_btn_engine"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageView
+                android:layout_width="11.0dp"
+                android:layout_height="13.3dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_w_power" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -1,0 +1,36 @@
+# 构建产物与临时目录（可随时重新生成，不进版本库）
+andiro/apkbuild/build/
+andiro/apkbuild/_bak/
+andiro/apkbuild/assets/www/
+andiro/apkbuild/_icon_bak/
+_tmp/
+_wktmp/
+_extract/
+
+# 前端依赖（图像处理脚本用，按需 npm i）
+node_modules/
+
+# 截图与调试中间件
+_*.js
+_*.py
+_*.png
+_*.html.bak
+*.orig.jpg
+*.bak.jpg
+*.preshift.jpg
+
+# 系统/编辑器
+Thumbs.db
+.DS_Store
+
+# iOS
+benz-E300l-ios/*.xcodeproj
+benz-E300l-ios/DerivedData/
+benz-E300l-ios/build/
+benz-E300l-ios/*.xcworkspace
+
+# CI 产物
+_ci/
+
+# GitHub 推送：排除本机打包 SDK（JDK+Android SDK，581MB）
+andiro/_sdk/

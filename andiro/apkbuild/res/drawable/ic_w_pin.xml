@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 定位：空心圆头 + 短柄 + 地平弧线。视口 = 墨迹外框 37x34 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12.0dp"
+    android:height="11.0dp"
+    android:viewportWidth="37"
+    android:viewportHeight="34">
+
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M23,9 A6.5,6.5 0 1 1 10,9 A6.5,6.5 0 1 1 23,9"
+        android:strokeColor="#ffffffff"
+        android:strokeWidth="5" />
+
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M16.5,15.5 V23.5"
+        android:strokeColor="#ffffffff"
+        android:strokeLineCap="butt"
+        android:strokeWidth="4" />
+
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M3,24 Q17,36.5 33,24"
+        android:strokeColor="#ffffffff"
+        android:strokeLineCap="round"
+        android:strokeWidth="5" />
+</vector>

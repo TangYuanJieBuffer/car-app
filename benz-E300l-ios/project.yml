@@ -1,0 +1,80 @@
+name: BenzE300L
+
+options:
+  bundleIdPrefix: com.mercedes.demo
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  developmentLanguage: zh-Hans
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "2.7"
+    CURRENT_PROJECT_VERSION: "18"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""          # ← 填你自己的 Team ID（Xcode 里 Signing & Capabilities 也能选）
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    CLANG_ENABLE_MODULES: YES
+
+targets:
+
+  # ---------------- App：WKWebView 外壳 ----------------
+  BenzE300L:
+    type: application
+    platform: iOS
+    sources:
+      - path: BenzE300L
+        excludes:
+          - "Info.plist"
+      # 前端页面整目录作为 folder reference 拷进 App 包，路径为 <Bundle>/benz-E300l-andr/
+      - path: ../benz-E300l-andr
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mercedes.demo.benz
+        PRODUCT_NAME: BenzE300L
+        INFOPLIST_FILE: BenzE300L/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+        # Ad Hoc 分发时由 xcodebuild 命令行注入（sigh_app=... / sigh_widget=...）
+        PROVISIONING_PROFILE_SPECIFIER: "$(sigh_app)"
+    dependencies:
+      - target: BenzWidget
+        embed: true
+        codeSign: true
+
+  # ---------------- 桌面组件：WidgetKit 扩展 ----------------
+  BenzWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: BenzWidget
+        excludes:
+          - "Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mercedes.demo.benz.widget
+        PRODUCT_NAME: BenzWidget
+        INFOPLIST_FILE: BenzWidget/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+        PROVISIONING_PROFILE_SPECIFIER: "$(sigh_widget)"
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+
+schemes:
+  BenzE300L:
+    build:
+      targets:
+        BenzE300L: all
+    run:
+      config: Debug
+    archive:
+      config: Release

@@ -1,0 +1,467 @@
+name: iOS Build
+
+# 没有 Mac 时的编译验证：
+# 1) 在 GitHub 的 macOS runner 上生成工程并编译（不签名），验证 Swift 能不能编过
+# 2) 顺手打成未签名 ipa，供 Windows 上用 Sideloadly 重签安装
+#
+# 用法：推到 GitHub → Actions → iOS Build → Run workflow
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "unsigned（只验证编译，默认）| adhoc（证书 Secrets）| testflight（ASC API Key，自动上传）"
+        required: false
+        default: "unsigned"
+  push:
+    paths:
+      - "benz-E300l-ios/**"
+      - "benz-E300l-andr/**"
+      - ".github/workflows/ios-build.yml"
+
+jobs:
+  build:
+    # 固定 macos-15（Xcode 16），避免 macos-latest 漂移
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcode-select -p
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: benz-E300l-ios
+        run: |
+          xcodegen generate
+          ls -la
+
+      - name: Build (unsigned)
+        working-directory: benz-E300l-ios
+        run: |
+          set -o pipefail
+          mkdir -p ../_ci
+          xcodebuild \
+            -project BenzE300L.xcodeproj \
+            -scheme BenzE300L \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ../_ci/dd \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee ../_ci/build.log
+
+      - name: Package unsigned ipa
+        working-directory: benz-E300l-ios
+        run: |
+          APP=$(find ../_ci/dd/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          NAME=$(basename "$APP")
+          echo "APP=$APP"
+
+          rm -rf ../_ci/Payload ../_ci/*.ipa
+          mkdir -p ../_ci/Payload
+          cp -R "$APP" ../_ci/Payload/
+
+          # 用户自己重签（全能签/轻松签等）时，包内不能留任何签名痕迹，
+          # 否则工具会报“描述文件不匹配”或装完直接闪退。
+          find ../_ci/Payload -type d -name "_CodeSignature" -prune -exec rm -rf {} + 2>/dev/null || true
+          find ../_ci/Payload -type d -name "SC_Info" -prune -exec rm -rf {} + 2>/dev/null || true
+          find ../_ci/Payload -name "CodeResources" -delete 2>/dev/null || true
+          find ../_ci/Payload -name "embedded.mobileprovision" -delete 2>/dev/null || true
+
+          # 打印包内结构，确认网页目录与组件扩展都进去了
+          ls -la ../_ci/Payload/
+          ls -la ../_ci/Payload/*.app | head -30
+          test -d "../_ci/Payload/$NAME/benz-E300l-andr" && echo "OK: benz-E300l-andr in bundle" || echo "MISS: benz-E300l-andr"
+          test -d "../_ci/Payload/$NAME/PlugIns" && echo "OK: widget embedded" || echo "MISS: PlugIns"
+
+          cd ../_ci
+          zip -qry BenzE300L-unsigned.ipa Payload
+          du -h BenzE300L-unsigned.ipa
+
+          # 备用包：去掉桌面组件。
+          # 免费 Apple ID 侧载时，Sideloadly 偶尔搞不定 PlugIns/*.appex 的重签，
+          # 这个包只用来先把主 App 装上，跑通再回头解决组件。
+          if [ -d "Payload/$NAME/PlugIns" ]; then
+            mv "Payload/$NAME/PlugIns" /tmp/PlugIns.bak
+            zip -qry BenzE300L-unsigned-nowidget.ipa Payload
+            mv /tmp/PlugIns.bak "Payload/$NAME/PlugIns"
+            du -h BenzE300L-unsigned-nowidget.ipa
+          fi
+
+      - name: Verify ipa (self-sign ready)
+        run: |
+          set -o pipefail
+          for f in _ci/*.ipa; do
+            echo "--- $f"
+            python3 deploy/verify_ipa.py "$f"
+          done
+
+      - name: Upload ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: BenzE300L-unsigned-ipa
+          path: _ci/*.ipa
+          if-no-files-found: warn
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-log
+          path: _ci/build.log
+          if-no-files-found: warn
+
+  # ============================================================
+  # Ad Hoc 分发：远程安装 iPhone（Safari 点链接即装，无需电脑）
+  # 需要先在仓库 Secrets / Variables 里配好证书与 profile，见
+  # benz-E300l-ios/ADHOC.md。未配置时不会触发（mode 默认 unsigned）。
+  # ============================================================
+  adhoc:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'adhoc'
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    env:
+      KEYCHAIN: build.keychain
+      KEYCHAIN_PWD: ci-temp-pass
+      BUNDLE_ID: ${{ vars.BUNDLE_ID || 'com.mercedes.demo.benz' }}
+      BUNDLE_ID_WIDGET: ${{ vars.BUNDLE_ID_WIDGET || 'com.mercedes.demo.benz.widget' }}
+      PROFILE_APP_NAME: ${{ vars.PROFILE_APP_NAME }}
+      PROFILE_WIDGET_NAME: ${{ vars.PROFILE_WIDGET_NAME }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        working-directory: benz-E300l-ios
+        run: xcodegen generate
+
+      - name: Import signing certificate
+        env:
+          P12_BASE64: ${{ secrets.P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${P12_BASE64:-}" ]; then
+            echo "::error::缺少 secret P12_BASE64，请先按 benz-E300l-ios/ADHOC.md 配置"
+            exit 1
+          fi
+          echo "$P12_BASE64" | base64 -d > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$KEYCHAIN_PWD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PWD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/dist.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" \
+            -A -t cert -f pkcs12
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PWD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN"
+          security find-identity -v -p codesigning "$KEYCHAIN"
+
+      - name: Install provisioning profiles
+        env:
+          PROFILE_APP_BASE64: ${{ secrets.PROFILE_APP_BASE64 }}
+          PROFILE_WIDGET_BASE64: ${{ secrets.PROFILE_WIDGET_BASE64 }}
+        run: |
+          set -euo pipefail
+          DEST="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$DEST"
+          echo "$PROFILE_APP_BASE64" | base64 -d > "$RUNNER_TEMP/app.mobileprovision"
+          echo "$PROFILE_WIDGET_BASE64" | base64 -d > "$RUNNER_TEMP/widget.mobileprovision"
+          cp "$RUNNER_TEMP/app.mobileprovision" "$DEST/app.mobileprovision"
+          cp "$RUNNER_TEMP/widget.mobileprovision" "$DEST/widget.mobileprovision"
+          ls -la "$DEST"
+
+      - name: Archive
+        working-directory: benz-E300l-ios
+        env:
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+        run: |
+          set -o pipefail
+          mkdir -p ../_ci
+          xcodebuild archive \
+            -project BenzE300L.xcodeproj \
+            -scheme BenzE300L \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath ../_ci/Benz.xcarchive \
+            -allowProvisioningUpdates \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            sigh_app="$PROFILE_APP_NAME" \
+            sigh_widget="$PROFILE_WIDGET_NAME" \
+            2>&1 | tee ../_ci/adhoc-build.log
+
+      - name: Export Ad Hoc ipa
+        working-directory: benz-E300l-ios
+        env:
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+        run: |
+          set -uo pipefail
+          write_opts() {
+            cat > ../_ci/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>${1}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>compileBitcode</key><false/>
+            <key>stripSwiftSymbols</key><true/>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${BUNDLE_ID}</key><string>${PROFILE_APP_NAME}</string>
+              <key>${BUNDLE_ID_WIDGET}</key><string>${PROFILE_WIDGET_NAME}</string>
+            </dict>
+          </dict>
+          </plist>
+          PLIST
+          }
+          # Xcode 15 用 ad-hoc，Xcode 16 改成 release-testing
+          DONE=0
+          : > ../_ci/adhoc-export.log
+          for M in ad-hoc release-testing; do
+            write_opts "$M"
+            rm -rf ../_ci/export
+            if xcodebuild -exportArchive \
+                 -archivePath ../_ci/Benz.xcarchive \
+                 -exportPath ../_ci/export \
+                 -exportOptionsPlist ../_ci/ExportOptions.plist \
+                 -allowProvisioningUpdates \
+                 >> ../_ci/adhoc-export.log 2>&1; then
+              echo "export OK (method=$M)"
+              DONE=1
+              break
+            fi
+            echo "method=$M failed, retry next"
+          done
+          if [ "$DONE" != "1" ]; then
+            tail -40 ../_ci/adhoc-export.log
+            echo "::error::导出 ipa 失败，看 ios-adhoc-log"
+            exit 1
+          fi
+          ls -la ../_ci/export
+          cd ../_ci/export
+          IPAFILE=$(find . -maxdepth 1 -name "*.ipa" | head -1)
+          echo "exported: $IPAFILE"
+          mv "$IPAFILE" BenzE300L-adhoc.ipa
+          du -h BenzE300L-adhoc.ipa
+
+      - name: Upload Ad Hoc ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: BenzE300L-adhoc-ipa
+          path: _ci/export/BenzE300L-adhoc.ipa
+          if-no-files-found: warn
+
+      - name: Upload Ad Hoc build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-adhoc-log
+          path: |
+            _ci/adhoc-build.log
+            _ci/adhoc-export.log
+          if-no-files-found: warn
+
+  # ============================================================
+  # TestFlight：云端签名 + 直传 App Store Connect
+  # 手机装 TestFlight app，点邀请链接安装。不需要 UDID、不需要
+  # 信任证书、不需要开发者模式、不需要 USB。
+  # 只需 3 个 Secrets（ASC API Key）+ 1 个 TEAM_ID，见
+  # benz-E300l-ios/TESTFLIGHT.md
+  # ============================================================
+  testflight:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'testflight'
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    env:
+      BUNDLE_ID: ${{ vars.BUNDLE_ID || 'com.mercedes.demo.benz' }}
+      BUNDLE_ID_WIDGET: ${{ vars.BUNDLE_ID_WIDGET || 'com.mercedes.demo.benz.widget' }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      RUN_NO: ${{ github.run_number }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        working-directory: benz-E300l-ios
+        run: xcodegen generate
+
+      - name: Prepare App Store Connect API key
+        env:
+          P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEY_ID:-}" ] || [ -z "${ISSUER_ID:-}" ]; then
+            echo "::error::缺少 ASC_KEY_ID / ASC_ISSUER_ID，请按 benz-E300l-ios/TESTFLIGHT.md 配置"
+            exit 1
+          fi
+          if [ -z "${P8_BASE64:-}" ]; then
+            echo "::error::缺少 secret ASC_KEY_P8_BASE64（AuthKey_xxx.p8 的 base64）"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/keys"
+          P8="$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
+          echo "$P8_BASE64" | base64 -d > "$P8"
+          head -1 "$P8"
+          # altool 只认这个固定目录；fastlane 用下面的 json
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          cp "$P8" "$HOME/.appstoreconnect/private_keys/"
+          python3 - "$P8" "$RUNNER_TEMP/keys/asc.json" "$KEY_ID" "$ISSUER_ID" <<'PY'
+          import json, sys
+          p8, out, kid, iss = sys.argv[1:5]
+          json.dump({"key_id": kid, "issuer_id": iss,
+                     "key": open(p8).read(), "in_house": False},
+                    open(out, "w"))
+          print("asc.json written")
+          PY
+          echo "P8_PATH=$P8" >> "$GITHUB_ENV"
+
+      - name: Archive
+        working-directory: benz-E300l-ios
+        env:
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+        run: |
+          set -o pipefail
+          if [ -z "${TEAM_ID:-}" ]; then
+            echo "::error::缺少 secret TEAM_ID（10 位 Team ID）"
+            exit 1
+          fi
+          mkdir -p ../_ci
+          # build 号必须比上一次上传的大，用 run_number 加基数避开历史值
+          xcodebuild archive \
+            -project BenzE300L.xcodeproj \
+            -scheme BenzE300L \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath ../_ci/Benz.xcarchive \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$P8_PATH" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$((100 + RUN_NO))" \
+            2>&1 | tee ../_ci/tf-build.log
+
+      - name: Export App Store ipa
+        working-directory: benz-E300l-ios
+        env:
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+        run: |
+          set -uo pipefail
+          write_opts() {
+            cat > ../_ci/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>${1}</string>
+            <key>destination</key><string>export</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>uploadSymbols</key><true/>
+            <key>stripSwiftSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          }
+          # Xcode 16 用 app-store-connect，旧版本用 app-store
+          DONE=0
+          : > ../_ci/tf-export.log
+          for M in app-store-connect app-store; do
+            write_opts "$M"
+            rm -rf ../_ci/export
+            if xcodebuild -exportArchive \
+                 -archivePath ../_ci/Benz.xcarchive \
+                 -exportPath ../_ci/export \
+                 -exportOptionsPlist ../_ci/ExportOptions.plist \
+                 -allowProvisioningUpdates \
+                 -authenticationKeyPath "$P8_PATH" \
+                 -authenticationKeyID "$KEY_ID" \
+                 -authenticationKeyIssuerID "$ISSUER_ID" \
+                 >> ../_ci/tf-export.log 2>&1; then
+              echo "export OK (method=$M)"
+              DONE=1
+              break
+            fi
+            echo "method=$M failed, retry next"
+          done
+          if [ "$DONE" != "1" ]; then
+            tail -40 ../_ci/tf-export.log
+            echo "::error::导出 ipa 失败，看 ios-testflight-log"
+            exit 1
+          fi
+          ls -la ../_ci/export
+          IPA=$(find ../_ci/export -maxdepth 1 -name "*.ipa" | head -1)
+          cp "$IPA" ../_ci/BenzE300L-testflight.ipa
+          du -h ../_ci/BenzE300L-testflight.ipa
+
+      - name: Upload to TestFlight
+        working-directory: benz-E300l-ios
+        run: |
+          set -uo pipefail
+          IPA=../_ci/BenzE300L-testflight.ipa
+          : > ../_ci/tf-upload.log
+          OK=0
+          if xcrun --find altool >/dev/null 2>&1; then
+            echo "== 尝试 altool =="
+            if xcrun altool --upload-app --type ios -f "$IPA" \
+                 --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID" 2>&1 | tee ../_ci/tf-upload.log; then
+              OK=1
+            fi
+          fi
+          if [ "$OK" != "1" ]; then
+            echo "== altool 不可用或失败，改用 fastlane pilot =="
+            export FASTLANE_SKIP_UPDATE_CHECK=1
+            brew install fastlane || true
+            fastlane pilot upload \
+              --ipa "$IPA" \
+              --api_key_path "$RUNNER_TEMP/keys/asc.json" \
+              --skip_waiting_for_build_processing true \
+              --skip_submission true 2>&1 | tee -a ../_ci/tf-upload.log \
+              || { echo "::error::上传失败，看 ios-testflight-log"; exit 1; }
+          fi
+          echo "== 上传完成，去 App Store Connect → TestFlight 看处理进度 =="
+
+      - name: Upload ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BenzE300L-testflight-ipa
+          path: _ci/BenzE300L-testflight.ipa
+          if-no-files-found: warn
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-testflight-log
+          path: |
+            _ci/tf-build.log
+            _ci/tf-export.log
+            _ci/tf-upload.log
+          if-no-files-found: warn

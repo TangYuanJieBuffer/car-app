@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 车窗：圆角外框 + 上下双向箭头 + 底部一条细线 + 一条半透明粗线。视口 = 墨迹外框 39x49 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12.6dp"
+    android:height="15.9dp"
+    android:viewportWidth="39"
+    android:viewportHeight="49">
+
+    <!-- 车窗外框 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M6,2.1 H32 A3.9,3.9 0 0 1 35.9,6 V42 A3.9,3.9 0 0 1 32,45.9 H6 A3.9,3.9 0 0 1 2.1,42 V6 A3.9,3.9 0 0 1 6,2.1 Z"
+        android:strokeColor="#ffffffff"
+        android:strokeWidth="4.2" />
+
+    <!-- 玻璃升降箭头：上三角 + 下三角 + 竖杆 -->
+    <path
+        android:fillColor="#ffffffff"
+        android:pathData="M19.5,8.6 L24.5,14.8 L14.5,14.8 Z" />
+    <path
+        android:fillColor="#ffffffff"
+        android:pathData="M19.5,25.2 L24.5,19 L14.5,19 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M19.5,10.6 V23"
+        android:strokeColor="#ffffffff"
+        android:strokeLineCap="butt"
+        android:strokeWidth="2.4" />
+
+    <!-- 底部：细线 + 半透明粗条 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M7.5,30 H29.5"
+        android:strokeColor="#ffffffff"
+        android:strokeLineCap="butt"
+        android:strokeWidth="3.2" />
+    <path
+        android:fillColor="#a6ffffff"
+        android:pathData="M7.5,34.6 H29.5 A2.1,2.1 0 0 1 29.5,38.8 H7.5 A2.1,2.1 0 0 1 7.5,34.6 Z" />
+</vector>

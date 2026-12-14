@@ -1,0 +1,3 @@
+src/com/mercedes/demo/home/CarWidgetProvider.java
+src/com/mercedes/demo/home/MainActivity.java
+build/gen/com/mercedes/demo/home/R.java

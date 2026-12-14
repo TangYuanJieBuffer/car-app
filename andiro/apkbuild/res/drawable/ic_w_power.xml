@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 启动/电源：圆形开口环 + 竖杆，圆头笔帽。视口 = 墨迹外框 34x41 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="11.0dp"
+    android:height="13.3dp"
+    android:viewportWidth="34"
+    android:viewportHeight="41">
+
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M23.65,11.6 A14.3,14.3 0 1 1 9.35,11.6"
+        android:strokeColor="#ffffffff"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.4" />
+
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M16.5,2.2 V20.5"
+        android:strokeColor="#ffffffff"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.4" />
+</vector>

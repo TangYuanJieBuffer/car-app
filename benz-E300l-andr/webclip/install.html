@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f8fa">
+<title>把「奔驰」装到桌面</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: #f7f8fa; color: #14161a;
+    font-family: -apple-system, "PingFang SC", "Noto Sans SC", sans-serif; }
+  .wrap { max-width: 430px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 22px 40px; }
+  .app { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+  .app img { width: 62px; height: 62px; border-radius: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.16); }
+  .app h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: .2px; }
+  .app p { margin: 4px 0 0; font-size: 13px; color: #6b7280; }
+  h2 { font-size: 15px; font-weight: 600; margin: 26px 0 12px; color: #374151; }
+  .btn { display: block; margin: 22px 0 10px; padding: 17px 20px; border-radius: 14px;
+    background: #14161a; color: #fff; text-align: center; text-decoration: none;
+    font-size: 17px; font-weight: 600; letter-spacing: .3px; }
+  .btn:active { opacity: .85; }
+  .sub { text-align: center; font-size: 12.5px; color: #8b9099; line-height: 1.7; }
+  ol { margin: 0; padding-left: 0; list-style: none; counter-reset: s; }
+  ol li { counter-increment: s; position: relative; padding: 0 0 16px 34px; font-size: 14.5px; line-height: 1.65; color: #2b3038; }
+  ol li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 22px; height: 22px;
+    border-radius: 50%; background: #e6e8ec; color: #4b5563; font-size: 12.5px; font-weight: 700;
+    text-align: center; line-height: 22px; }
+  ol li b { color: #14161a; }
+  .note { margin-top: 22px; padding: 14px 15px; border-radius: 12px; background: #fff;
+    border: 1px solid #e8eaee; font-size: 13px; line-height: 1.7; color: #4b5563; }
+  .note strong { color: #b45309; font-weight: 600; }
+  .warn { display: none; margin: 0 0 18px; padding: 13px 15px; border-radius: 12px;
+    background: #fff7ed; border: 1px solid #fed7aa; font-size: 13.5px; line-height: 1.7; color: #9a3412; }
+  .foot { margin-top: 30px; text-align: center; font-size: 11.5px; color: #a1a6ae; line-height: 1.8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="warn" id="ux">当前不是 iPhone 的 Safari。请在 <b>iPhone → Safari</b> 打开本页；如果在微信里，点右上角「…」→「在 Safari 中打开」。</div>
+
+  <div class="app">
+    <img src="icon-256.png" alt="">
+    <div>
+      <h1>把「奔驰」装到桌面</h1>
+      <p>全屏打开，没有地址栏，跟 App 一样</p>
+    </div>
+  </div>
+
+  <a class="btn" href="benz.mobileconfig">安装到桌面</a>
+  <div class="sub">约 29 KB · 不联网安装 · 随时可移除</div>
+
+  <h2>安装步骤</h2>
+  <ol>
+    <li>点上面按钮，Safari 弹「此网站正尝试下载一个配置描述文件」→ 点<b>允许</b>。</li>
+    <li>打开<b>设置 → 通用 → VPN与设备管理 → 已下载的描述文件</b>，点「奔驰」→ 右上角<b>安装</b> → 输入锁屏密码 → 再点一次安装。</li>
+    <li>回到桌面，图标已经出现。点开就是全屏界面，第一次需要输入激活码。</li>
+  </ol>
+
+  <div class="note">
+    安装时会红字提示「<strong>此描述文件未签名</strong>」，这是正常的——它不是 App，只是一份写着网页地址的配置文件，Apple 不签名这类文件，也不影响使用。
+  </div>
+
+  <div class="note" style="margin-top:12px">
+    <b>想删掉？</b>设置 → 通用 → VPN与设备管理 → 点「奔驰」→ 移除描述文件，桌面图标会一起消失。<br>
+    <b>装完是空白？</b>当前页面跑在这台电脑上（<code>192.168.1.6</code>），手机必须和电脑连同一个 WiFi。换了网络就打不开。
+  </div>
+
+  <div class="foot">
+    这是一个网页快捷方式，不是 App Store 应用<br>
+    没有桌面小组件（那需要真正的 App）
+  </div>
+</div>
+<script>
+  (function () {
+    var ua = navigator.userAgent;
+    var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var isSafari = isIOS && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|MicroMessenger|QQ\//.test(ua);
+    if (!isSafari) document.getElementById('ux').style.display = 'block';
+  })();
+</script>
+</body>
+</html>

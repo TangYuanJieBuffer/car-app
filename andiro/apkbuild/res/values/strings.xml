@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">奔驰车控</string>
+    <string name="widget_desc">车辆状态、里程与远程控制</string>
+</resources>
