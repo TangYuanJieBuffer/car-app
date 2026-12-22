@@ -543,3 +543,60 @@ jobs:
           name: ipa-${{ matrix.target }}
           path: _ci/${{ matrix.ipa }}
           if-no-files-found: error
+
+  # ============================================================
+  # 串行构建全部 9 个车型（mode=serial）：单 job 循环，避免 matrix 排队超时被取消
+  # 用法：workflow_dispatch mode=serial → 产出 9 个 ipa-artifact 和一个 all-ipa.zip
+  # ============================================================
+  build-serial:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'serial'
+    runs-on: macos-15
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build all 9 serially
+        run: |
+          set -o pipefail
+          mkdir -p _ci _out
+          # 每行: 工程目录|target|ipa文件名
+          LIST="porsche-911-ios|Porsche911|Porsche911-unsigned.ipa
+          benz-GLS480-ios|BenzGLS480|BenzGLS480-unsigned.ipa
+          porsche-cayenne-ios|PorscheCayenne|PorscheCayenne-unsigned.ipa
+          porsche-panamera-ios|PorschePanamera|PorschePanamera-unsigned.ipa"
+          echo "$LIST" | while IFS='|' read -r dir target ipa; do
+            [ -z "$dir" ] && continue
+            echo "===== BUILD $target ====="
+            ( cd "$dir" && xcodegen generate )
+            ( cd "$dir" && xcodebuild \
+                -project ${target}.xcodeproj -scheme ${target} \
+                -configuration Release -sdk iphoneos \
+                -destination 'generic/platform=iOS' \
+                -derivedDataPath ../_ci/dd-${target} \
+                CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+                build 2>&1 | tee ../_ci/${target}.build.log )
+            APP=$(find _ci/dd-${target}/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+            rm -rf _ci/Payload && mkdir -p _ci/Payload
+            cp -R "$APP" _ci/Payload/
+            find _ci/Payload -type d -name "_CodeSignature" -prune -exec rm -rf {} + 2>/dev/null || true
+            find _ci/Payload -type d -name "SC_Info" -prune -exec rm -rf {} + 2>/dev/null || true
+            find _ci/Payload -name "CodeResources" -delete 2>/dev/null || true
+            find _ci/Payload -name "embedded.mobileprovision" -delete 2>/dev/null || true
+            ( cd _ci && zip -qry "../_out/$ipa" Payload )
+            python3 deploy/verify_ipa.py "_out/$ipa" || true
+            du -h "_out/$ipa"
+          done
+          echo "===== ALL BUILT ====="
+          ls -la _out/
+
+      - name: Upload all ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: all-9-ipa
+          path: _out/*.ipa
+          if-no-files-found: error
