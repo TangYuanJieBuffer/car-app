@@ -11,8 +11,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.8"
-    CURRENT_PROJECT_VERSION: "19"
+    MARKETING_VERSION: "2.9"
+    CURRENT_PROJECT_VERSION: "20"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ""          # ← 填你自己的 Team ID（Xcode 里 Signing & Capabilities 也能选）
     ENABLE_USER_SCRIPT_SANDBOXING: NO
