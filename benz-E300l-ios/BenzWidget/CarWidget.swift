@@ -1,5 +1,14 @@
 import SwiftUI
 import WidgetKit
+import UIKit
+
+// 组件运行在独立进程里，SwiftUI 的 Image("name") 只认编译后的 Assets.car：
+// 只放散装 PNG 会静默渲染成空白（真机表现为只剩文字、车图和图标全丢）。
+// 所以统一走 UIImage(named:)（资源目录与 Bundle 根目录的 png 都能命中），再退回 Image(name)。
+private func wImage(_ name: String) -> Image {
+    if let ui = UIImage(named: name) { return Image(uiImage: ui) }
+    return Image(name)
+}
 
 // MARK: - 数据
 
@@ -45,7 +54,7 @@ struct CarWidgetView: View {
             let k = w / 338.0        // 以 338pt（medium 宽度）为基准等比缩放
 
             ZStack(alignment: .topLeading) {
-                Image("widget_bg")
+                wImage("widget_bg")
                     .resizable()
                     .scaledToFill()
                     .frame(width: w, height: h)
@@ -54,7 +63,7 @@ struct CarWidgetView: View {
                 // 车图：右下，压在按钮行上方
                 HStack {
                     Spacer()
-                    Image("widget_car")
+                    wImage("widget_car")
                         .resizable()
                         .scaledToFit()
                         .frame(width: 128 * k)
@@ -71,7 +80,7 @@ struct CarWidgetView: View {
                         .minimumScaleFactor(0.8)
 
                     HStack(spacing: 6 * k) {
-                        Image("ic_w_pin")
+                        wImage("ic_w_pin")
                             .resizable()
                             .scaledToFit()
                             .frame(width: 12 * k, height: 11 * k)
@@ -125,7 +134,7 @@ struct CarWidgetView: View {
 
     private func buttonLink(icon: String, name: String, k: CGFloat) -> some View {
         Link(destination: URL(string: "benzdemo://act?name=\(name)")!) {
-            Image(icon)
+            wImage(icon)
                 .resizable()
                 .scaledToFit()
                 .frame(height: 19 * k)
