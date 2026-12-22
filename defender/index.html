@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+  /* 未激活守卫：未激活时只能停留在登录页 */
+  (function () {
+    var KEY = 'app.activation.v1', CKEY = 'df_act', MODEL = 'defender';
+    function norm(s) { return String(s || '').toUpperCase().replace(/[\s\-_·.]+/g, ''); }
+    function ok(a) { return !!a && norm(a.model) === norm(MODEL) && (a.activated === true || a.code); }
+    var pass = false;
+    try { pass = ok(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) {}
+    if (!pass) {
+      try {
+        var m = document.cookie.match(new RegExp('(?:^|;\\s*)' + CKEY + '=([^;]*)'));
+        if (m && ok(JSON.parse(decodeURIComponent(m[1])))) pass = true;
+      } catch (e) {}
+    }
+    if (!pass) location.replace('login.html');
+  })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4f6f8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="卫士" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>卫士</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #eef0f2; font-family: "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif; }
+    #stage { position: absolute; left: 50%; top: 0; width: 480px; height: 1056px; transform-origin: top center; overflow: hidden; background:#fff; }
+    /* 整图背景：参考截图 1:1（已抹掉状态栏与三处可编辑文字） */
+    .bg { position: absolute; inset: 0; background: url(assets/car-page-bg.jpg?v=202612211646) center top / 480px 1056px no-repeat; }
+
+    /* 可编辑文字层（坐标对齐原图） */
+    .txt { position: absolute; z-index: 2; color: #0b0c0d; white-space: nowrap; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; transform: translateZ(0); }
+    .txt-model { left: 29px; top: 89px; font-size: 20px; line-height: 25px; font-weight: 600; letter-spacing: .2px; }
+    .txt-range { left: 31px; top: 132px; font-size: 34px; line-height: 40px; font-weight: 700; letter-spacing: .2px; }
+    .txt-loc   { left: 91px; top: 670px; font-size: 16px; line-height: 22px; font-weight: 500; color: #95999f; }
+    .txt-health      { left: 91px; top: 878px; font-size: 20px; line-height: 24px; font-weight: 600; color: #0b0c0d; }
+    .txt-health-sub  { left: 91px; top: 913px; font-size: 17px; line-height: 22px; font-weight: 500; color: #95999f; }
+    .txt-sec-sub     { left: 91px; top: 795px; font-size: 16px; line-height: 22px; font-weight: 500; color: #a0a4aa; }
+    .txt-status { z-index: 4; cursor: pointer; left: 58px; top: 185px; height: 20px; display: flex; align-items: center;
+      font-size: 14px; line-height: 20px; font-weight: 500; color: #2c3036; letter-spacing: .3px; white-space: nowrap; }
+
+    /* 透明热区 */
+    .hit { position: absolute; z-index: 3; cursor: pointer; }
+    .hit:active { background: rgba(0,0,0,.03); }
+    .user { left: 417px; top: 82px; width: 44px; height: 42px; }
+    .fan   { left: 174px; top: 434px; width: 57px; height: 57px; border-radius: 50%; }
+    .lamp  { left: 249px; top: 434px; width: 57px; height: 57px; border-radius: 50%; }
+    /* 选中态：黑底圆覆盖灰圆，图标变白 */
+    .hit.toggle.on::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
+      background: #1a1b1e; z-index: 0; }
+    /* 圆按钮图标：内联矢量 SVG，任意分辨率下都清晰；选中态切白色 */
+    .btn-ico { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+      display: block; color: #4d525a; pointer-events: none; z-index: 1; }
+    .ico-fan { width: 21px; height: 21px; }
+    .ico-lamp { width: 26px; height: 21px; }
+    .hit.toggle.on .btn-ico { color: #fff; }
+    .card { left: 26px; width: 426px; }
+    .c1 { top: 526px; height: 66px; }
+    .c2 { top: 615px; height: 101px; }
+    .c3 { top: 735px; height: 102px; }
+    .c4 { top: 856px; height: 101px; }
+    .c5 { top: 977px; height: 66px; }
+
+    /* 编辑弹窗 */
+    .mask { position: absolute; inset: 0; z-index: 20; background: rgba(0,0,0,.38); display: none; align-items: center; justify-content: center; }
+    .mask.show { display: flex; }
+    .dlg { width: 380px; background: #fff; border-radius: 16px; padding: 24px 22px 20px; box-shadow: 0 12px 40px rgba(0,0,0,.2); }
+    .dlg h3 { font-size: 20px; font-weight: 600; color: #1b1e22; text-align: center; margin-bottom: 20px; }
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-size: 14px; color: #6b7078; margin-bottom: 7px; }
+    .field input { width: 100%; height: 44px; border: 1px solid #dfe3e8; border-radius: 9px; padding: 0 13px; font-size: 16px; color: #1b1e22; background: #f8f9fa; outline: none; }
+    .field input:focus { border-color: #9aa3ad; background: #fff; }
+    .btns { display: flex; gap: 12px; margin-top: 22px; }
+    .btns button { flex: 1; height: 44px; border: 0; border-radius: 9px; font-size: 16px; font-weight: 600; cursor: pointer; }
+    .btn-cancel { background: #eef0f2; color: #4a4f56; }
+    .btn-save { background: #1c1e21; color: #fff; }
+    .btns button:active { filter: brightness(.94); }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div class="bg"></div>
+
+    <div class="txt txt-model" id="tModel">卫士</div>
+    <div class="txt txt-range" id="tRange">553公里</div>
+    <div class="txt txt-loc" id="tLoc">津淮街</div>
+    <div class="txt txt-health">状态</div>
+    <div class="txt txt-health-sub">保养即将到期</div>
+    <div class="txt txt-sec-sub" id="tSecSub">已锁定且已启动报警系统</div>
+    <div class="txt txt-status" id="tStatus" data-act="lock">
+      <span id="tStatusText">已锁定 - 2 小时前</span>
+    </div>
+
+    <div class="hit user" data-act="user"></div>
+    <div class="hit fan toggle" data-act="fan">
+      <svg class="btn-ico ico-fan" viewBox="0 0 44 44" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.05 4.65 Q5.4 5.2 4.80 5.90 Q4.2 6.6 3.75 7.25 Q3.3 7.9 2.75 9.10 Q2.2 10.3 2.05 11.00 Q1.9 11.7 1.90 13.00 Q1.9 14.3 2.05 15.05 Q2.2 15.8 2.65 16.75 Q3.1 17.7 3.65 18.45 Q4.2 19.2 4.65 19.65 Q5.1 20.1 6.15 20.85 Q7.2 21.6 7.90 21.95 Q8.6 22.3 9.55 22.65 Q10.5 23.0 11.70 23.20 Q12.9 23.4 13.95 23.40 Q15.0 23.4 15.70 23.25 Q16.4 23.1 16.70 23.30 Q17.0 23.5 17.00 23.80 Q17.0 24.1 16.75 24.35 Q16.5 24.6 15.85 24.80 Q15.2 25.0 14.95 25.15 Q14.7 25.3 13.85 26.10 Q13.0 26.9 12.60 27.15 Q12.2 27.4 11.75 27.40 Q11.3 27.4 10.10 26.90 Q8.9 26.4 7.80 26.35 Q6.7 26.3 5.75 26.65 Q4.8 27.0 3.95 27.75 Q3.1 28.5 2.75 29.00 Q2.4 29.5 2.20 30.00 Q2.0 30.5 1.90 31.00 Q1.8 31.5 1.85 32.35 Q1.9 33.2 2.10 33.95 Q2.3 34.7 2.65 35.50 Q3.0 36.3 4.00 37.70 Q5.0 39.1 5.65 39.75 Q6.3 40.4 7.15 41.05 Q8.0 41.7 9.35 42.30 Q10.7 42.9 12.20 43.05 Q13.7 43.2 14.95 43.00 Q16.2 42.8 17.05 42.40 Q17.9 42.0 18.65 41.45 Q19.4 40.9 19.95 40.35 Q20.5 39.8 21.10 38.95 Q21.7 38.1 22.15 37.25 Q22.6 36.4 22.90 35.50 Q23.2 34.6 23.45 33.45 Q23.7 32.3 23.65 30.45 Q23.6 28.6 23.75 28.40 Q23.9 28.2 24.10 28.15 Q24.3 28.1 24.55 28.30 Q24.8 28.5 25.00 29.15 Q25.2 29.8 25.40 30.15 Q25.6 30.5 26.50 31.45 Q27.4 32.4 27.55 32.65 Q27.7 32.9 27.75 33.30 Q27.8 33.7 27.40 34.50 Q27.0 35.3 26.90 35.70 Q26.8 36.1 26.75 37.30 Q26.7 38.5 26.90 39.25 Q27.1 40.0 27.50 40.60 Q27.9 41.2 28.25 41.55 Q28.6 41.9 29.40 42.40 Q30.2 42.9 31.15 43.15 Q32.1 43.4 32.45 43.40 Q32.8 43.4 34.15 43.05 Q35.5 42.7 36.35 42.25 Q37.2 41.8 37.95 41.30 Q38.7 40.8 39.70 39.85 Q40.7 38.9 41.25 38.15 Q41.8 37.4 42.30 36.45 Q42.8 35.5 43.00 34.85 Q43.2 34.2 43.40 33.20 Q43.6 32.2 43.60 31.80 Q43.6 31.4 43.35 30.30 Q43.1 29.2 42.70 28.25 Q42.3 27.3 42.05 26.90 Q41.8 26.5 41.15 25.75 Q40.5 25.0 40.10 24.65 Q39.7 24.3 38.45 23.55 Q37.2 22.8 36.15 22.40 Q35.1 22.0 34.20 21.80 Q33.3 21.6 31.85 21.55 Q30.4 21.5 30.05 21.60 Q29.7 21.7 29.35 21.70 Q29.0 21.7 28.75 21.55 Q28.5 21.4 28.45 21.15 Q28.4 20.9 28.65 20.60 Q28.9 20.3 29.50 20.10 Q30.1 19.9 30.55 19.65 Q31.0 19.4 31.85 18.60 Q32.7 17.8 33.10 17.60 Q33.5 17.4 33.90 17.45 Q34.3 17.5 35.65 18.00 Q37.0 18.5 37.90 18.50 Q38.8 18.5 39.35 18.35 Q39.9 18.2 40.40 17.95 Q40.9 17.7 41.55 17.10 Q42.2 16.5 42.50 16.10 Q42.8 15.7 43.10 15.05 Q43.4 14.4 43.65 14.20 Q43.9 14.0 43.90 12.75 Q43.9 11.5 43.70 11.35 Q43.5 11.2 43.10 10.10 Q42.7 9.0 42.25 8.20 Q41.8 7.4 41.35 6.80 Q40.9 6.2 39.85 5.15 Q38.8 4.1 38.25 3.70 Q37.7 3.3 36.35 2.65 Q35.0 2.0 34.15 1.85 Q33.3 1.7 31.90 1.75 Q30.5 1.8 29.70 2.00 Q28.9 2.2 28.05 2.65 Q27.2 3.1 26.55 3.60 Q25.9 4.1 25.45 4.55 Q25.0 5.0 24.60 5.50 Q24.2 6.0 23.60 7.10 Q23.0 8.2 22.85 8.75 Q22.7 9.3 22.40 10.00 Q22.1 10.7 22.00 11.30 Q21.9 11.9 21.85 13.30 Q21.8 14.7 21.90 15.10 Q22.0 15.5 22.00 15.95 Q22.0 16.4 21.85 16.60 Q21.7 16.8 21.40 16.85 Q21.1 16.9 20.80 16.60 Q20.5 16.3 20.35 15.80 Q20.2 15.3 19.85 14.70 Q19.5 14.1 18.80 13.40 Q18.1 12.7 17.85 12.20 Q17.6 11.7 17.60 11.40 Q17.6 11.1 18.15 9.70 Q18.7 8.3 18.75 7.55 Q18.8 6.8 18.65 6.20 Q18.5 5.6 18.20 4.95 Q17.9 4.3 17.25 3.60 Q16.6 2.9 15.90 2.45 Q15.2 2.0 14.35 1.75 Q13.5 1.5 13.15 1.50 Q12.8 1.5 11.55 1.75 Q10.3 2.0 9.20 2.55 Q8.1 3.1 7.40 3.60 Q6.7 4.1 6.05 4.65 Z M20.55 27.95 Q20.9 28.4 21.10 29.30 Q21.3 30.2 21.25 31.35 Q21.2 32.5 20.95 33.60 Q20.7 34.7 20.20 35.75 Q19.7 36.8 19.20 37.50 Q18.7 38.2 18.00 38.85 Q17.3 39.5 16.60 39.90 Q15.9 40.3 14.95 40.55 Q14.0 40.8 13.20 40.80 Q12.4 40.8 11.45 40.55 Q10.5 40.3 10.00 40.05 Q9.5 39.8 8.80 39.30 Q8.1 38.8 7.35 38.05 Q6.6 37.3 6.25 36.85 Q5.9 36.4 5.40 35.55 Q4.9 34.7 4.60 33.80 Q4.3 32.9 4.25 32.25 Q4.2 31.6 4.55 30.85 Q4.9 30.1 5.35 29.65 Q5.8 29.2 6.10 29.05 Q6.4 28.9 6.75 28.80 Q7.1 28.7 7.50 28.70 Q7.9 28.7 8.70 28.90 Q9.5 29.1 10.15 29.45 Q10.8 29.8 11.65 29.85 Q12.5 29.9 13.10 29.65 Q13.7 29.4 14.95 28.30 Q16.2 27.2 16.65 27.00 Q17.1 26.8 17.90 26.75 Q18.7 26.7 19.20 26.90 Q19.7 27.1 19.95 27.30 Q20.2 27.5 20.55 27.95 Z M31.20 23.90 Q32.4 23.9 33.15 24.00 Q33.9 24.1 35.30 24.65 Q36.7 25.2 37.40 25.65 Q38.1 26.1 38.90 26.90 Q39.7 27.7 40.10 28.35 Q40.5 29.0 40.70 29.50 Q40.9 30.0 41.00 30.70 Q41.1 31.4 41.10 32.00 Q41.1 32.6 40.90 33.55 Q40.7 34.5 40.15 35.50 Q39.6 36.5 38.95 37.25 Q38.3 38.0 37.30 38.80 Q36.3 39.6 35.45 40.05 Q34.6 40.5 33.75 40.75 Q32.9 41.0 32.45 41.00 Q32.0 41.0 31.45 40.80 Q30.9 40.6 30.30 40.10 Q29.7 39.6 29.40 39.10 Q29.1 38.6 29.05 37.95 Q29.0 37.3 29.15 36.70 Q29.3 36.1 29.65 35.35 Q30.0 34.6 30.05 33.55 Q30.1 32.5 29.80 31.85 Q29.5 31.2 28.70 30.40 Q27.9 29.6 27.60 29.15 Q27.3 28.7 27.15 28.30 Q27.0 27.9 26.95 27.25 Q26.9 26.6 27.10 26.10 Q27.3 25.6 27.85 25.00 Q28.4 24.4 29.20 24.15 Q30.0 23.9 31.20 23.90 Z M22.80 19.20 Q23.1 19.2 23.45 19.30 Q23.8 19.4 24.35 19.75 Q24.9 20.1 25.30 20.60 Q25.7 21.1 25.85 21.65 Q26.0 22.2 25.95 22.75 Q25.9 23.3 25.70 23.70 Q25.5 24.1 25.10 24.55 Q24.7 25.0 24.05 25.35 Q23.4 25.7 22.80 25.70 Q22.2 25.7 21.45 25.30 Q20.7 24.9 20.45 24.65 Q20.2 24.4 19.90 23.70 Q19.6 23.0 19.65 22.25 Q19.7 21.5 20.00 20.95 Q20.3 20.4 20.75 20.05 Q21.2 19.7 21.85 19.45 Q22.5 19.2 22.80 19.20 Z M39.40 8.15 Q39.8 8.7 40.30 9.60 Q40.8 10.5 41.05 11.55 Q41.3 12.6 41.30 12.85 Q41.3 13.1 41.10 13.70 Q40.9 14.3 40.55 14.75 Q40.2 15.2 39.85 15.50 Q39.5 15.8 39.10 15.95 Q38.7 16.1 37.95 16.10 Q37.2 16.1 36.55 15.90 Q35.9 15.7 35.35 15.40 Q34.8 15.1 33.85 15.05 Q32.9 15.0 32.50 15.15 Q32.1 15.3 31.55 15.70 Q31.0 16.1 30.75 16.40 Q30.5 16.7 29.85 17.25 Q29.2 17.8 28.45 18.00 Q27.7 18.2 27.00 18.15 Q26.3 18.1 25.85 17.80 Q25.4 17.5 25.05 17.10 Q24.7 16.7 24.55 16.35 Q24.4 16.0 24.30 15.45 Q24.2 14.9 24.20 13.95 Q24.2 13.0 24.40 11.90 Q24.6 10.8 24.85 10.10 Q25.1 9.4 25.65 8.40 Q26.2 7.4 26.60 6.90 Q27.0 6.4 27.70 5.80 Q28.4 5.2 28.95 4.90 Q29.5 4.6 30.10 4.40 Q30.7 4.2 31.45 4.10 Q32.2 4.0 32.80 4.05 Q33.4 4.1 34.10 4.30 Q34.8 4.5 35.45 4.80 Q36.1 5.1 36.75 5.55 Q37.4 6.0 38.20 6.80 Q39.0 7.6 39.40 8.15 Z M12.65 3.95 Q13.2 3.9 13.85 4.10 Q14.5 4.3 15.15 4.85 Q15.8 5.4 16.05 5.95 Q16.3 6.5 16.35 6.80 Q16.4 7.1 16.35 7.55 Q16.3 8.0 16.15 8.50 Q16.0 9.0 15.65 9.75 Q15.3 10.5 15.25 11.35 Q15.2 12.2 15.60 13.00 Q16.0 13.8 16.90 14.75 Q17.8 15.7 18.05 16.30 Q18.3 16.9 18.40 17.70 Q18.5 18.5 18.25 19.05 Q18.0 19.6 17.70 19.90 Q17.4 20.2 17.00 20.45 Q16.6 20.7 15.95 20.85 Q15.3 21.0 13.70 20.95 Q12.1 20.9 11.30 20.70 Q10.5 20.5 9.70 20.15 Q8.9 19.8 8.15 19.30 Q7.4 18.8 6.65 18.10 Q5.9 17.4 5.50 16.85 Q5.1 16.3 4.75 15.40 Q4.4 14.5 4.35 13.30 Q4.3 12.1 4.60 11.05 Q4.9 10.0 5.50 9.00 Q6.1 8.0 6.70 7.35 Q7.3 6.7 8.20 6.00 Q9.1 5.3 9.95 4.85 Q10.8 4.4 11.45 4.20 Q12.1 4.0 12.65 3.95 Z"/></svg>
+    </div>
+    <div class="hit lamp toggle" data-act="lamp">
+      <svg class="btn-ico ico-lamp" viewBox="0 0 30 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M17.2 4.6 C15.4 4.4 12.2 4.4 10.6 4.6 C6 5.2 3.3 8.4 3.3 12 C3.3 15.6 6 18.8 10.6 19.4 C12.2 19.6 15.4 19.6 17.2 19.4 Z"/><path d="M20.8 8.2 H24.4"/><path d="M20.8 12 H26.8"/><path d="M20.8 15.8 H24.4"/></svg>
+    </div>
+    <div class="hit card c1" data-act="remote"></div>
+    <div class="hit card c2" data-act="locate"></div>
+    <div class="hit card c3" data-act="security"></div>
+    <div class="hit card c4" data-act="health"></div>
+    <div class="hit card c5" data-act="trips"></div>
+
+    <div class="mask" id="mask">
+      <div class="dlg">
+        <h3>编辑车辆信息</h3>
+        <div class="field"><label>车型名称</label><input id="iModel" type="text" maxlength="20" /></div>
+        <div class="field"><label>续航公里数</label><input id="iRange" type="number" min="0" max="9999" /></div>
+        <div class="field"><label>油量(%)</label><input id="iOil" type="number" min="0" max="100" /></div>
+        <div class="field"><label>总里程(km)</label><input id="iMile" type="number" min="0" max="999999" /></div>
+        <div class="field"><label>省市区</label><input id="iRegion" type="text" maxlength="40" /></div>
+        <div class="field"><label>位置(详细)</label><input id="iLoc" type="text" maxlength="30" /></div>
+        <div class="btns">
+          <button class="btn-cancel" id="btnCancel" type="button">取消</button>
+          <button class="btn-save" id="btnSave" type="button">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var stage = document.getElementById('stage');
+      function fit() {
+        var s = Math.min(window.innerWidth / 480, window.innerHeight / 1056);
+        stage.style.transform = 'translateX(-50%) scale(' + s + ')';
+      }
+      fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', fit);
+
+      // ---- 车辆信息：读取 / 渲染 / 保存 ----
+      var CKEY = 'df_car_info';
+      var DEF = { model: '卫士', range: 553, oil: 35, mile: 27430, region: '山西省 太原市 小店区', loc: '津淮街' };
+      function load() {
+        try {
+          var o = JSON.parse(localStorage.getItem(CKEY) || 'null');
+          if (o && typeof o === 'object') {
+            return {
+              model: o.model != null ? String(o.model) : DEF.model,
+              range: o.range != null ? String(o.range) : String(DEF.range),
+              oil: o.oil != null ? String(o.oil) : String(DEF.oil),
+              mile: o.mile != null ? String(o.mile) : String(DEF.mile),
+              region: o.region != null ? String(o.region) : DEF.region,
+              loc: o.loc != null ? String(o.loc) : DEF.loc
+            };
+          }
+        } catch (e) {}
+        return { model: DEF.model, range: String(DEF.range), oil: String(DEF.oil), mile: String(DEF.mile), region: DEF.region, loc: DEF.loc };
+      }
+      function render() {
+        var d = load();
+        document.getElementById('tModel').textContent = d.model;
+        document.getElementById('tRange').textContent = d.range + '公里';
+        document.getElementById('tLoc').textContent = d.loc;
+      }
+      render();
+
+      // ---- 解锁状态时间：点击锁按钮或这段文字即更新为"当前" ----
+      var LOCK_KEY = 'df_lock_time';
+      var tStatusText = document.getElementById('tStatusText');
+      function relTime(ts) {
+        var d = Date.now() - ts;
+        if (d < 60 * 1000) return '当前';
+        var m = Math.floor(d / 60000);
+        if (m < 60) return m + '分钟前';
+        var h = Math.floor(m / 60);
+        if (h < 24) return h + '小时前';
+        return Math.floor(h / 24) + '天前';
+      }
+      // 小组件更新时间：具体时刻 HH:MM（无记录时取当前时刻）
+      function fmtClock(ts) {
+        var d = ts ? new Date(ts) : new Date();
+        var h = d.getHours(), m = d.getMinutes();
+        return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+      }
+      function renderStatus() {
+        var ts = 0;
+        try { ts = parseInt(localStorage.getItem(LOCK_KEY) || '0', 10) || 0; } catch (e) {}
+        tStatusText.textContent = '已锁定 - ' + (ts ? relTime(ts) : '2 小时前');
+      }
+      function touchLock() {
+        try { localStorage.setItem(LOCK_KEY, String(Date.now())); } catch (e) {}
+        renderStatus();
+        syncWidget();
+      }
+      renderStatus();
+
+      // ---- 同步到 Android 桌面小组件（同源 /__w，由原生落 SharedPreferences）----
+      function syncWidget() {
+        try {
+          // 仅 APK 内（https://app.local，由原生拦截 /__w）才发同步请求；
+          // 本地 file:// 预览或网页部署时没有该接口，发了必报错（file:///E:/_w、404），直接跳过
+          if (location.host !== 'app.local') return;
+          var d = load();
+          var ts = parseInt(localStorage.getItem(LOCK_KEY) || '0', 10) || 0;
+          var q = 'name=' + encodeURIComponent(d.model)
+                + '&range=' + encodeURIComponent(d.range + 'km')
+                + '&battery=' + encodeURIComponent(d.oil + '%')
+                + '&mile=' + encodeURIComponent('总里程: ' + d.mile + ' km')
+                + '&loc=' + encodeURIComponent(d.region)
+                + '&lock=' + encodeURIComponent('已上锁')
+                + '&time=' + encodeURIComponent(fmtClock(ts) + ' 更新');
+          fetch('/__w?' + q, { cache: 'no-store' }).catch(function () {});
+        } catch (e) {}
+      }
+      syncWidget();
+
+      var mask = document.getElementById('mask');
+      var iModel = document.getElementById('iModel'), iRange = document.getElementById('iRange'),
+          iOil = document.getElementById('iOil'), iMile = document.getElementById('iMile'),
+          iRegion = document.getElementById('iRegion'), iLoc = document.getElementById('iLoc');
+      function openDlg() {
+        var d = load();
+        iModel.value = d.model; iRange.value = d.range;
+        iOil.value = d.oil; iMile.value = d.mile;
+        iRegion.value = d.region; iLoc.value = d.loc;
+        mask.classList.add('show');
+      }
+      function closeDlg() { mask.classList.remove('show'); }
+      document.getElementById('btnCancel').addEventListener('click', closeDlg);
+      mask.addEventListener('click', function (e) { if (e.target === mask) closeDlg(); });
+      document.getElementById('btnSave').addEventListener('click', function () {
+        var data = {
+          model: iModel.value.trim() || DEF.model,
+          range: iRange.value.trim() || String(DEF.range),
+          oil: iOil.value.trim() || String(DEF.oil),
+          mile: iMile.value.trim() || String(DEF.mile),
+          region: iRegion.value.trim() || DEF.region,
+          loc: iLoc.value.trim() || DEF.loc
+        };
+        try { localStorage.setItem(CKEY, JSON.stringify(data)); } catch (e) {}
+        render(); syncWidget(); closeDlg();
+      });
+
+      // ---- 风扇/车灯开关：点击切换黑底（持久化）----
+      var BTN_KEY = 'df_toggle_state';
+      var toggleEls = Array.prototype.slice.call(document.querySelectorAll('.hit.toggle'));
+      function loadToggle() {
+        try { return JSON.parse(localStorage.getItem(BTN_KEY) || '{}'); } catch (e) { return {}; }
+      }
+      function applyToggle() {
+        var st = loadToggle();
+        toggleEls.forEach(function (el) {
+          var act = el.getAttribute('data-act');
+          el.classList.toggle('on', !!st[act]);
+        });
+      }
+      applyToggle();
+
+      // ---- 热区点击（不弹提示窗）----
+      stage.addEventListener('click', function (e) {
+        var el = e.target.closest('[data-act]');
+        if (!el) return;
+        var act = el.getAttribute('data-act');
+        if (act === 'user') { openDlg(); return; }       // 头像：编辑车辆信息
+        if (act === 'lock') { touchLock(); }              // 车锁：更新时间
+        if (el.classList.contains('toggle')) {
+          var st = loadToggle();
+          st[act] = !st[act];
+          try { localStorage.setItem(BTN_KEY, JSON.stringify(st)); } catch (e2) {}
+          applyToggle();
+          return;
+        }
+        // 其余按钮（空调/车灯/卡片）点击无任何弹窗
+      });
+    })();
+  </script>
+</body>
+</html>

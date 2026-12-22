@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>
+/* iOS 主屏 Web App（WebClip/独立模式）：
+   1) ios-std：标记独立模式，供 CSS 处理顶部系统“滚动边缘”模糊带（pg-clear 页）；
+   2) ios-lb：本机实测独立模式视口被状态栏压到栏下（screen.height - innerHeight ≈ 53），
+      用 --ios-top 记下该高度，把 .screen 还原到整屏 852 基准（底栏/底部手势条留白与发现/精选对齐）。
+   普通浏览器 / 安卓 APK 不命中，1:1 不变。 */
+(function(){try{
+  var ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  var std=ios&&((navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
+  var ih=window.innerHeight||0,sh=(window.screen&&window.screen.height)||0,crop=sh-ih;
+  if(std)document.documentElement.classList.add('ios-std');
+  if(std&&window.innerWidth<600&&crop>=24&&crop<=150){
+    var r=document.documentElement;
+    r.classList.add('ios-lb');
+    r.style.setProperty('--ios-top',crop+'px');
+  }
+}catch(e){}})();
+</script>
+<title>发现 · 保时捷</title>
+<link rel="stylesheet" href="style.css?v=202612192345">
+</head>
+<body class="t-dark pg-discover">
+<div class="ios-sb-band" aria-hidden="true">
+  <div class="banner sb-banner" data-banner="0" data-dark="1">
+    <img class="bimg on" src="assets/banner/discover-01_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-02_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-03_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-04_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-05_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-06_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-07_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-08_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-09_v5.jpg?v=202612151850" alt="">
+  </div>
+</div>
+<div class="screen">
+<div class="shot carousel auto-banner">
+  <img class="base-img" src="assets/slides/discover-01_v5.jpg?v=202612151850" alt="">
+  <div class="banner" style="top:0.00%;height:60.11%" data-banner="0" data-dots="discover-dots" data-dark="1">
+    <img class="bimg on" src="assets/banner/discover-01_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-02_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-03_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-04_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-05_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-06_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-07_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-08_v5.jpg?v=202612151850" alt="">
+    <img class="bimg" src="assets/banner/discover-09_v5.jpg?v=202612151850" alt="">
+  </div>
+  <!-- 固定指示点(不随轮播移动；顶部 tab 已统一到各 banner 同一画面) -->
+  <div class="banner-dots dark dots-orig" id="discover-dots" style="top:55.74%"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <!-- 顶部 tab -->
+  <a class="hot" style="left:17%;top:1.46%;width:17%;height:6.3%" href="javascript:void(0)" data-toast="推荐"></a>
+  <a class="hot" style="left:42%;top:1.46%;width:17%;height:6.3%" href="javascript:void(0)" data-toast="社区"></a>
+  <a class="hot" style="left:72%;top:1.46%;width:17%;height:6.3%" href="javascript:void(0)" data-toast="活动"></a>
+  <!-- 探索更多 -->
+  <a class="hot" style="left:6%;top:48.87%;width:88%;height:5.77%" href="javascript:void(0)" data-toast="探索更多"></a>
+  <!-- 快捷入口四卡 -->
+  <a class="hot" style="left:4%;top:60.31%;width:21%;height:12.07%" href="javascript:void(0)" data-toast="预约试驾"></a>
+  <a class="hot" style="left:28%;top:60.31%;width:21%;height:12.07%" href="javascript:void(0)" data-toast="定制爱车"></a>
+  <a class="hot" style="left:51%;top:60.31%;width:21%;height:12.07%" href="javascript:void(0)" data-toast="全部车型"></a>
+  <a class="hot" style="left:75%;top:60.31%;width:21%;height:12.07%" href="featured.html"></a>
+  <!-- 热门话题 -->
+  <a class="hot" style="left:88%;top:75.75%;width:12%;height:4.2%" href="javascript:void(0)" data-toast="热门话题"></a>
+  <!-- 参与 / 发布 -->
+  <a class="hot" style="left:85%;top:82.1%;width:15%;height:4.2%" href="javascript:void(0)" data-toast="参与"></a>
+  <a class="hot" style="left:84%;top:86.02%;width:16%;height:6.3%" href="javascript:void(0)" data-toast="发布"></a>
+  <!-- 统一底部导航 -->
+  <img class="navbar" src="assets/nav/nav_discover.png?v=202612152110" alt="">
+  <a class="hot" style="left:0%;top:92.42%;width:20%;height:4.30%" href="discover.html"></a>
+  <a class="hot" style="left:20%;top:92.42%;width:20%;height:4.30%" href="featured.html"></a>
+  <a class="hot" style="left:40%;top:92.42%;width:20%;height:4.30%" href="car.html"></a>
+  <a class="hot" style="left:60%;top:92.42%;width:20%;height:4.30%" href="service.html"></a>
+  <a class="hot" style="left:80%;top:92.42%;width:20%;height:4.30%" href="mine.html"></a>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js?v=202612192255"></script>
+</body>
+</html>

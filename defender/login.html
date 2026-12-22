@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <!-- 已移除"已激活自动跳首页"守卫：已激活状态下也可直接进入登录页，方便重新登录 / 调试 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4f6f8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="卫士" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>InControl</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: linear-gradient(to bottom, #e3e6eb 0%, #e3e6eb 8%, #ffffff 92%, #ffffff 100%);
+      font-family: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      -webkit-font-smoothing: antialiased; }
+    #stage { position: absolute; left: 50%; top: 50%; width: 480px; height: 1056px; transform-origin: center center; }
+    .screen { position: absolute; inset: 0; overflow: hidden;
+      background: url(assets/login-bg-clean.jpg?v=202612211121) center center / 480px 1056px no-repeat; }
+
+    /* 返回 */
+    .back { position: absolute; left: 8px; top: 68px; width: 56px; height: 56px; z-index: 3; cursor: pointer; background: transparent; border: 0; }
+    /* 激活码输入框：覆盖在原图输入框上，透明 */
+    .field { position: absolute; left: 34px; top: 232px; width: 412px; height: 56px; z-index: 3; }
+    .field input { width: 100%; height: 100%; border: 0; outline: 0; background: transparent;
+      padding: 0 14px; font-family: inherit; font-size: 20px; color: #1b1e22; caret-color: #1b1e22;
+      text-transform: uppercase; letter-spacing: 1.5px; }
+    /* 4 个勾选：圆心精确对齐原图空心圈 x45 / y=351,414,478,542，直径37盖住灰圈 */
+    .terms { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+    .term { position: absolute; left: 45px; width: 46px; height: 46px; border-radius: 50%;
+      transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; }
+    .term.t1 { top: 351px; } .term.t2 { top: 414px; } .term.t3 { top: 478px; } .term.t4 { top: 542px; }
+    .tick { position: absolute; left: 50%; top: 50%; width: 37px; height: 37px; border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: #caa682; display: none; align-items: center; justify-content: center; }
+    .term.on .tick { display: flex; }
+    .tick svg { width: 22px; height: 22px; margin-top: -1px; }
+    /* 继续按钮：透明覆盖，就绪时变棕色 */
+    .cta { position: absolute; left: 28px; top: 942px; width: 424px; height: 48px; z-index: 3;
+      border: 0; border-radius: 5px; cursor: pointer; font-family: inherit; font-size: 16px; font-weight: 500;
+      background: transparent; color: transparent; transition: background .16s, color .16s; }
+    .cta.ready { background: #caa682; color: #2a2119; }
+    .cta .arr { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; }
+    .act-err { display: none; position: absolute; left: 34px; top: 292px; z-index: 3; font-size: 13px; color: #c0392b; }
+    .act-err.show { display: block; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div class="screen">
+      <button class="back" id="back" type="button" aria-label="返回"></button>
+      <div class="field"><input id="phone" type="text" placeholder="" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" /></div>
+      <div class="act-err" id="actErr" role="alert"></div>
+      <div class="terms">
+        <div class="term t1" data-i="0"><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5 L10 18.5 L20 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+        <div class="term t2" data-i="1"><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5 L10 18.5 L20 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+        <div class="term t3" data-i="2"><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5 L10 18.5 L20 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+        <div class="term t4" data-i="3"><span class="tick"><svg viewBox="0 0 24 24"><path d="M4 12.5 L10 18.5 L20 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+      </div>
+      <button class="cta" id="cta" type="button"><span>继续</span><svg class="arr" viewBox="0 0 24 24"><path d="M9 5 L16 12 L9 19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>
+  <script>
+    (function () {
+      // ===== 配置：车型标识与激活接口（与 911/Cayenne 同一后端）=====
+      var API_ORIGIN = '';                             // 留空 = 同源反代 /activation
+      var API_DEV_ORIGIN = 'http://8.135.59.217:8888'; // 本机/局域网调试后端
+      var VEHICLE_MODEL = 'defender';                  // 车型标识
+      var ACT_KEY = 'app.activation.v1';
+      var LOCAL_HOST = /^(localhost|127\.\d|0\.0\.0\.0|\[?::1\]?|192\.168\.|10\.\d|172\.(1[6-9]|2\d|3[01])\.)/i;
+      function apiBase() {
+        if (API_ORIGIN) return String(API_ORIGIN).replace(/\/+$/, '');
+        if (location.protocol === 'file:') return API_DEV_ORIGIN;
+        if (LOCAL_HOST.test(location.hostname)) return API_DEV_ORIGIN;
+        return '';
+      }
+      var ACT_URL = apiBase() + '/activation/activate';
+      // ================================================================
+
+      var stage = document.getElementById('stage');
+      function fit() {
+        var s = Math.min(window.innerWidth / 480, window.innerHeight / 1056);
+        stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+      }
+      fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', fit);
+
+      var phone = document.getElementById('phone');       // 激活码输入框
+      var cta = document.getElementById('cta');
+      var terms = Array.prototype.slice.call(document.querySelectorAll('.term'));
+      var actErr = document.getElementById('actErr');
+      var agreed = [true, true, true, true], activating = false;
+      var errTimer = null;
+
+      function normCode(s) { return String(s || '').toUpperCase().replace(/[\s\-_·.]+/g, ''); }
+      function showErr(msg) {
+        actErr.textContent = msg || '';
+        actErr.classList.toggle('show', !!msg);
+        clearTimeout(errTimer);
+        if (msg) errTimer = setTimeout(function () { actErr.classList.remove('show'); }, 4000);
+      }
+      function sync() {
+        var all = agreed.every(Boolean);
+        var code = normCode(phone.value);
+        var ok = /^[A-Z0-9]{4,32}$/.test(code) && all && !activating;
+        cta.classList.toggle('ready', ok); cta.disabled = !ok;
+      }
+      function saveActivation(a, code) {
+        var rec = {
+          activated: true,
+          model: VEHICLE_MODEL,
+          code: (a && (a.actCode || a.code)) || code,
+          activatedAt: (a && a.activatedAt) || new Date().toISOString(),
+          expireAt: (a && (a.expireAt || a.exp)) || undefined
+        };
+        try { localStorage.setItem(ACT_KEY, JSON.stringify(rec)); } catch (e) {}
+        try {
+          document.cookie = 'df_act=' + encodeURIComponent(JSON.stringify(rec))
+            + '; path=/; max-age=' + (180 * 86400) + '; SameSite=Lax'
+            + (location.protocol === 'https:' ? '; Secure' : '');
+        } catch (e) {}
+        try { localStorage.setItem('app.mid.v1', code); } catch (e) {}
+      }
+
+      terms.forEach(function (t, i) {
+        t.classList.toggle('on', agreed[i]); // 默认勾选
+        t.addEventListener('click', function () {
+          var i = parseInt(t.getAttribute('data-i'), 10);
+          agreed[i] = !agreed[i];
+          t.classList.toggle('on', agreed[i]);
+          sync();
+        });
+      });
+      phone.addEventListener('input', function () {
+        var v = phone.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32);
+        if (v !== phone.value) phone.value = v;
+        showErr('');
+        sync();
+      });
+      phone.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !cta.disabled) cta.click(); });
+      document.getElementById('back').addEventListener('click', function () { location.replace('welcome.html'); });
+
+      // 校验激活码：POST /activation/activate {code, model:'defender'}
+      function submitAct() {
+        if (cta.disabled) return;
+        var raw = phone.value.trim();
+        if (!raw) { phone.focus(); showErr('请输入激活码'); return; }
+        var all = agreed.every(Boolean);
+        if (!all) { showErr('请先同意相关条款'); return; }
+        var code = normCode(raw);
+        if (!/^[A-Z0-9]{4,32}$/.test(code)) { showErr('激活码格式不正确，请核对后重试'); return; }
+
+        activating = true;
+        showErr('');
+        var span = cta.querySelector('span');
+        var oldTxt = span ? span.textContent : '';
+        if (span) span.textContent = '激活中…';
+        sync();
+
+        var finish = function (ok, res, msg) {
+          activating = false;
+          if (span) span.textContent = oldTxt || '继续';
+          if (ok) {
+            saveActivation(res || {}, code);
+            location.replace('index.html');
+          } else {
+            showErr(msg || '激活失败，请核对激活码');
+            sync();
+          }
+        };
+
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', ACT_URL, true);
+        xhr.setRequestHeader('Content-Type', 'application/json;charset=UTF-8');
+        xhr.timeout = 15000;
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4) return;
+          if (xhr.status < 200 || xhr.status >= 300) {
+            finish(false, null, '激活服务不可用，请检查网络或稍后重试（HTTP ' + xhr.status + '）');
+            return;
+          }
+          var json = null;
+          try { json = JSON.parse(xhr.responseText); } catch (e) {}
+          if (!json || json.code !== 0) {
+            finish(false, null, (json && json.msg) ? json.msg : '激活失败，请核对激活码');
+            return;
+          }
+          finish(true, json.data || {}, null);
+        };
+        xhr.ontimeout = function () { finish(false, null, '激活请求超时，请检查网络后重试'); };
+        xhr.onerror = function () { finish(false, null, '无法连接激活服务，请检查网络'); };
+        xhr.send(JSON.stringify({ code: code, model: VEHICLE_MODEL }));
+      }
+      cta.addEventListener('click', submitAct);
+      sync();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+  /* 未激活守卫：先于任何渲染执行。未激活时只能停留在 login.html，
+     直接打开 index/discover/shop/profile/service 都会被退回登录页。 */
+  (function () {
+    var KEY = 'app.activation.v1', MODEL = 'S480';
+    // file:// 仅用于本地预览与截图（APK 内页面一律走 https://app.local）
+    if (location.protocol === 'file:') return;
+    function norm(s) { return String(s || '').toUpperCase().replace(/[\s\-_·.]+/g, ''); }
+    /* 兼容两种写入形态：显式 activated:true，或旧版只写了 {model, code} */
+    /* WebClip / Safari 下 ITP 会清 localStorage，用同源 cookie（benz_act）兜底 */
+    function fromCookie() {
+      try {
+        var m = document.cookie.match(/(?:^|;\s*)benz_act=([^;]*)/);
+        if (!m) return null;
+        var c = JSON.parse(decodeURIComponent(m[1]));
+        return c && typeof c === 'object' ? c : null;
+      } catch (e) { return null; }
+    }
+    function ready() {
+      var a = null;
+      try { a = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { a = null; }
+      if (!a || norm(a.model) !== norm(MODEL)) a = fromCookie();
+      if (!a || norm(a.model) !== norm(MODEL)) return false;
+      if (a.expireAt && new Date(a.expireAt).getTime() < Date.now()) return false;
+      return a.activated === true || !!a.code;
+    }
+    function guard() {
+      if (ready()) return true;
+      try { document.documentElement.style.visibility = 'hidden'; } catch (e) {}
+      location.replace('login.html');
+      return false;
+    }
+    guard();
+    window.addEventListener('pageshow', function (e) { if (e.persisted) guard(); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) return;
+      setTimeout(function () { if (!document.hidden) guard(); }, 500);
+    });
+  })();
+  </script>
+  <script>
+  /* 首帧即锁定缩放比：用上一页算好的比例，跨页切换时底栏不出现任何一帧偏差 */
+  (function () {
+    function vh() {
+      var vv = (window.visualViewport && window.visualViewport.height) || 0;
+      var ih = window.innerHeight || 0;
+      var ch = document.documentElement.clientHeight || 0;
+      var sh = (window.screen && window.screen.height) || 0;
+      if (sh > 0 && ih > 0 && sh > ih * 1.35) sh = 0;   // 安卓 WebView 可能返回物理像素，忽略
+      var std = (window.navigator.standalone === true) ||
+                !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      // 桌面图标（WebClip）是无工具栏全屏：按整屏高度取比例，画布才能满宽、两侧不露白
+      if (std) return Math.max(vv, ih, ch, sh) || 926;
+      return Math.max(vv, ih, ch) || 926;
+    }
+    /* 手机端一律按「宽度」定比例：428×926 与主流 iPhone 宽高比几乎一致（0.462），
+       按宽缩放才能满宽铺满，左右绝不会露出底色；高度不足的那一点交给 --gap 渐变兜底。 */
+    function calc(h) {
+      var w = window.innerWidth || 428;
+      return w >= 600 ? Math.min(1, w / 428, h / 926) : w / 428;
+    }
+    var hit = 0;
+    try { hit = parseFloat(sessionStorage.getItem('__frameS')) || 0; } catch (e) { hit = 0; }
+    var real = calc(vh());
+    var use = (hit > 0.2 && Math.abs(hit - real) < 0.02) ? hit : real;
+    /* 画布固定 926 逻辑高：按宽缩放后，iPhone 上 926×W/428 正好等于整屏高度，
+       底栏落在屏幕底部；不随 innerHeight 变化，避免底部锚定的元素错位。 */
+    var hh = vh();
+    var st = document.documentElement.style;
+    st.setProperty('--s', use);
+    st.setProperty('--gap', Math.max(0, hh - 926 * use) + 'px');
+    window.__vwH = vh;
+    window.__fitCalc = function () {
+      var h = vh(), v = calc(h), s2 = document.documentElement.style;
+      s2.setProperty('--s', v);
+      s2.setProperty('--gap', Math.max(0, h - 926 * v) + 'px');
+      try { sessionStorage.setItem('__frameS', v); } catch (e) {}
+      return v;
+    };
+  })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#11151c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="车控" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>迈巴赫 S 480</title>
+  <link rel="stylesheet" href="assets/fonts/fonts.css" />
+  <style>
+    :root {
+      --ink: #17191d;
+      --muted: #6e7480;
+      --muted-2: #9aa0aa;
+      --accent: #ff8a65;
+      --nav-h: 83px;
+      --frame-w: 428px;
+      --frame-h: 926px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: #11151c;
+      font-family: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+    }
+
+    body {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      min-height: 100vh;
+      background: #11151c;
+    }
+
+    .phone {
+      position: relative;
+      transform: scale(var(--s, 1));
+      transform-origin: top center;
+      width: var(--frame-w);
+      height: var(--frame-h);
+      flex: 0 0 var(--frame-w);
+      overflow: hidden;
+      background: #fff;
+      isolation: isolate;
+    }
+
+    /* ---------- top nav bar ---------- */
+    .top-actions {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 0;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    .nav-btn {
+      position: absolute;
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      pointer-events: auto;
+      line-height: 0;
+    }
+
+    .nav-ic {
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* ---------- hero ---------- */
+    .hero {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 462px;
+      z-index: 1;
+      overflow: hidden;
+      /* 状态栏 / 灵动岛避让：设计稿按 428 屏量（车型名在 79.9px），刘海与灵动岛机型
+         状态栏更高，顶部三行会贴到通知栏上。这里把「车型名 / 续航 / 油量」整体下移，
+         让车型名始终落在安全区下方 44px；背景图与车不动，桌面浏览器 env() 为 0，
+         位置与原来一模一样。WebClip 全屏（standalone）同样走这条。 */
+      --lift: max(0px, calc(env(safe-area-inset-top, 0px) + 44px - 79.9px));
+    }
+
+    .hero-bg {
+      position: absolute;
+      inset: 0;
+      /* 参考图 1:1 裁切（已擦除状态栏/图标/标题/进度条），车与光带都在图内 */
+      background: url("assets/hero-bg.png") left top / 100% 100% no-repeat,
+        linear-gradient(180deg, #21263e 0%, #333950 22%, #6f7594 55%, #c9cfe0 88%, #d4d8e6 100%);
+    }
+
+    .ribbons {
+      display: none;
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 34px;
+      width: 100%;
+      height: 310px;
+      opacity: 0.92;
+      filter: saturate(0.92);
+    }
+
+    .model-name {
+      position: absolute;
+      z-index: 4;
+      top: calc(79.9px + var(--lift, 0px));
+      left: 15.1px;
+      font-family: "Noto Sans SC", sans-serif;
+      font-size: 25px;
+      line-height: 32px;
+      font-weight: 347;
+      letter-spacing: 0;
+      color: #fff;
+      white-space: nowrap;
+    }
+
+    /* 拉丁部分：参考图为窄体无衬线，字距较宽，横向压缩到 83.2px 宽 */
+    .model-name .lat {
+      display: inline-block;
+      font-size: 30px;
+      font-weight: 245;
+      letter-spacing: -0.75px;
+      word-spacing: -0.4px;
+    }
+
+    .model-name .cjk {
+      display: inline-block;
+      margin-left: 7px;
+      letter-spacing: -0.2px;
+    }
+
+    .range-row {
+      position: absolute;
+      z-index: 4;
+      top: calc(136.5px + var(--lift, 0px));
+      left: 16.5px;
+      display: flex;
+      align-items: baseline;
+      gap: 6.2px;
+      color: #fff;
+    }
+
+    .range-num {
+      font-size: 26px;
+      line-height: 30px;
+      font-weight: 700;
+      letter-spacing: -0.1px;
+      color: #fff;
+    }
+
+    .range-unit {
+      font-size: 17.5px;
+      line-height: 20px;
+      font-weight: 330;
+      letter-spacing: 0;
+    }
+
+    .fuel {
+      position: absolute;
+      z-index: 4;
+      top: calc(179.5px + var(--lift, 0px));
+      left: 17.4px;
+      width: 179.1px;
+    }
+
+    .fuel-bar {
+      width: 100%;
+      height: 4.4px;
+      border-radius: 2.2px;
+      background: rgba(255, 255, 255, 0.225);
+      overflow: hidden;
+    }
+
+    .fuel-bar i {
+      display: block;
+      width: 21%;
+      height: 100%;
+      background: #fff;
+      border-radius: 2.2px;
+    }
+
+    .fuel-meta {
+      display: flex;
+      align-items: center;
+      gap: 10.3px;
+      margin-top: 9.6px;
+      color: #fff;
+      font-size: 15.5px;
+      font-weight: 400;
+      line-height: 1;
+      letter-spacing: 0;
+      transform-origin: left center;
+    }
+
+    #fuelPct {
+      display: inline-block;
+      margin-left: 1.4px;
+      transform: scaleX(0.91);
+      transform-origin: left center;
+    }
+
+    .fuel-meta svg {
+      width: 14.5px;
+      height: 14.5px;
+      opacity: 0.98;
+    }
+
+    .car-stage {
+      position: absolute;
+      z-index: 5;
+      top: 283px;
+      left: 50%;
+      width: 312px;
+      transform: translateX(-50%);
+      pointer-events: none;
+      /* 车已包含在 hero-ref.jpg 背景图内，避免与背景车重叠 */
+      display: none;
+    }
+
+    .car-stage::after {
+      display: none;
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -4px;
+      width: 286px;
+      height: 30px;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(19, 24, 34, 0.34) 0%, rgba(19, 24, 34, 0.18) 42%, rgba(19, 24, 34, 0) 74%);
+      filter: blur(5px);
+      z-index: 0;
+    }
+
+    .car-stage img {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: auto;
+      filter: drop-shadow(0 14px 10px rgba(17, 24, 39, 0.16));
+    }
+
+
+    /* ---------- extracted icons ---------- */
+    .fuel-ic,
+    .rc-ic,
+    .illus-ic,
+    .eye-ic,
+    .tab-ic {
+      display: block;
+      object-fit: contain;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+
+    /* icon optical alignment */
+    .rc-ic { transform: translateY(0); }
+    .illus-ic { transform: translateY(1.8px); }
+    .eye-ic { transform: none; }
+    .fuel-ic { transform: translate(2.1px, 0.7px); }
+
+    /* ---------- content ---------- */
+    .content {
+      position: absolute;
+      z-index: 6;
+      top: 441px;
+      left: 0;
+      right: 0;
+      bottom: var(--nav-h);
+      overflow: hidden;
+      padding: 65px 18.6px 0;
+      background: linear-gradient(180deg,
+        #d2d5e5 0%,
+        #dce0ec 10%,
+        #eef0f6 26%,
+        #f4f5fa 36%,
+        #fbfbfd 50%,
+        #ffffff 64%,
+        #ffffff 100%);
+    }
+
+    .section-head {
+      height: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .section-head h2 {
+      font-size: 19px;
+      transform: translateY(-2.7px);
+      line-height: 20px;
+      font-weight: 600;
+      color: #1b1d22;
+      letter-spacing: 0.1px;
+    }
+
+    .section-head .link {
+      border: 0;
+      background: none;
+      padding: 0;
+      font-family: inherit;
+      font-size: 16px;
+      line-height: 18px;
+      font-weight: 400;
+      color: #33373d;
+      transform: translate(0.9px, -2.4px);
+      cursor: pointer;
+    }
+
+    /* ---------- remote cards ---------- */
+    .remote-viewport {
+      margin-top: 11px;
+      overflow: hidden;
+      touch-action: pan-y;
+    }
+
+    .remote-track {
+      display: flex;
+      transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+    }
+
+    .remote-page {
+      flex: 0 0 100%;
+      width: 100%;
+    }
+
+    .remote-grid {
+      margin-top: 15px;
+      padding: 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+
+    .remote-item {
+      width: 78px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .remote-card {
+      position: relative;
+      width: 78px;
+      height: 73px;
+      border: 0;
+      border-radius: 16px;
+      background: #fff;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      overflow: hidden;
+      color: #0d0d0f;
+      box-shadow:
+        0 2px 5px rgba(52, 62, 86, 0.07),
+        0 0 1px rgba(40, 50, 72, 0.04);
+      cursor: pointer;
+    }
+
+    /* 卡片底部内嵌的灰色横条 */
+    .remote-card::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      width: 42.8px;
+      height: 6.7px;
+      transform: translateX(-50%);
+      border-radius: 3.4px 3.4px 0 0;
+      background: linear-gradient(180deg,
+        #53555a 0%,
+        #5e6065 45%,
+        #8e9299 68%,
+        #b4b8c1 86%,
+        #c2c6d0 100%);
+      pointer-events: none;
+    }
+
+    .remote-card svg { display: block; position: relative; z-index: 2; transition: transform .12s ease; }
+
+    /* 激活态（按下后）：底部横条变红（参考截图取色 #E74B4C），
+       卡片底部内一片向上渐隐的红色光晕 */
+    .remote-card.on::after {
+      background: linear-gradient(180deg,
+        #f25a55 0%,
+        #ec4c4b 42%,
+        #e64544 100%);
+    }
+    .remote-card::before {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 0;
+      height: 26px;
+      background: radial-gradient(ellipse 50% 100% at 50% 100%,
+        rgba(231, 76, 78, 0.30) 0%,
+        rgba(231, 76, 78, 0.21) 26%,
+        rgba(231, 76, 78, 0.10) 52%,
+        rgba(231, 76, 78, 0.03) 78%,
+        rgba(231, 76, 78, 0) 100%);
+      opacity: 0;
+      transition: opacity .2s ease;
+      pointer-events: none;
+    }
+    .remote-card.on::before { opacity: 1; }
+    .remote-card:active svg { transform: scale(.94); }
+
+    /* 解锁按钮：锁止态=闭锁图标，解锁态=开锁图标（参考截图 1:1） */
+    .remote-card .rc-open { display: none; }
+    .remote-card.on .rc-open { display: block; }
+    .remote-card.on .rc-shut { display: none; }
+
+    .remote-feature {
+      width: 100%;
+      height: 92px;
+      border: 1px solid #d5dce8;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .82);
+      box-shadow: 0 2px 8px rgba(52, 62, 86, .06);
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      padding: 8px;
+      text-align: left;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .rf-thumb {
+      width: 76px;
+      height: 76px;
+      flex: 0 0 76px;
+      border-radius: 12px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .rf-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .rf-title {
+      font-size: 16px;
+      line-height: 22px;
+      font-weight: 600;
+      color: #1b1d22;
+      white-space: nowrap;
+    }
+
+    .rf-sub {
+      font-size: 12.5px;
+      line-height: 18px;
+      font-weight: 400;
+      color: #8a909c;
+      white-space: nowrap;
+    }
+
+    .service-feature {
+      display: none;            /* 参考图无此卡，隐藏 */
+      position: absolute;
+      z-index: 20;                 /* 底栏胶囊 30，卡片压在它下面 */
+      left: 17px;
+      right: 17px;
+      top: 804px;                  /* 只露出卡头（缩略图上沿 + 标题），其余被胶囊压住 */
+      bottom: -24px;               /* 下半截被胶囊盖住，底边切在屏幕外（像内容延续） */
+      border: 1px solid rgba(214, 221, 232, .95);
+      border-radius: 18px;
+      background: #ffffff;
+      box-shadow: 0 6px 18px rgba(40, 52, 78, .07);
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 9px 12px 0 9px;
+      text-align: left;
+      font-family: inherit;
+      cursor: pointer;
+      overflow: hidden;
+      display: none !important;
+    }
+
+    .service-feature .rf-thumb {
+      width: 62px;
+      height: 62px;
+      flex-basis: 62px;
+      border-radius: 15px;
+    }
+
+    .service-feature .rf-copy {
+      gap: 3px;
+      height: 62px;
+      /* 标题贴卡片顶部：被胶囊压住后仍能整行露出，副标题正好藏在胶囊后 */
+      justify-content: flex-start;
+    }
+
+    .service-feature .rf-title {
+      font-size: 16.5px;
+      line-height: 23px;
+      font-weight: 600;
+      letter-spacing: .1px;
+    }
+
+    .service-feature .rf-sub {
+      font-size: 12px;
+      line-height: 17px;
+      margin-top: 0;
+    }
+
+    .remote-label {
+      margin-top: 16px;
+      font-size: 13.5px;
+      line-height: 18px;
+      font-weight: 400;
+      color: #6c7077;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+    }
+
+    .dots {
+      margin-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .dots i,
+    .dots button {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: block;
+      border: 0;
+      padding: 0;
+      background: #cbccd0;
+      cursor: pointer;
+    }
+
+    .dots i.active,
+    .dots button.active {
+      background: var(--accent);
+    }
+
+    /* ---------- menu ---------- */
+    .menu-grid {
+      margin-top: 38px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .menu-col {
+      display: flex;
+      flex-direction: column;
+      gap: 17px;
+    }
+
+    .menu-card {
+      height: 75px;
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid #d5dce8;
+      background: rgba(255, 255, 255, 0.78);
+      padding: 0 10px 0 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: inherit;
+      color: #202328;
+      cursor: pointer;
+      box-shadow: 0 2px 7px rgba(55, 65, 88, 0.035);
+    }
+
+    .menu-card .label {
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 20px;
+      letter-spacing: 0.1px;
+    }
+
+    .menu-card .illus {
+      width: 34px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+    }
+
+    .menu-card .illus svg {
+      width: 32px;
+      height: 26px;
+    }
+
+    .menu-card.route .illus svg {
+      width: 29px;
+      height: 26px;
+    }
+
+    .privacy-card {
+      position: relative;
+      height: 167px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      /* 默认态：毛玻璃（地图隐藏），色值取自参考截图 #d1d4db~#e9e9e9 */
+      background:
+        linear-gradient(180deg, rgba(197, 203, 214, 0.66) 0%, rgba(198, 204, 215, 0.42) 16%, rgba(201, 207, 217, 0.16) 30%, rgba(203, 209, 219, 0) 46%),
+        radial-gradient(80% 64% at 4% 0%, rgba(190, 196, 210, 0.82) 0%, rgba(202, 208, 218, 0.44) 44%, rgba(214, 219, 227, 0) 76%),
+        radial-gradient(44% 40% at 47% 44%, rgba(195, 200, 210, 0.95) 0%, rgba(204, 209, 218, 0.48) 54%, rgba(216, 220, 227, 0) 84%),
+        radial-gradient(60% 32% at 44% 100%, rgba(208, 214, 224, 0.55) 0%, rgba(214, 219, 227, 0.22) 52%, rgba(220, 226, 233, 0) 82%),
+        radial-gradient(58% 58% at 100% 10%, rgba(231, 225, 207, 0.8) 0%, rgba(233, 229, 214, 0.36) 46%, rgba(235, 232, 222, 0) 76%),
+        radial-gradient(52% 44% at 2% 100%, rgba(203, 213, 224, 0.85) 0%, rgba(211, 219, 228, 0.38) 48%, rgba(220, 226, 233, 0) 80%),
+        linear-gradient(160deg, #ececee 0%, #e9e9ea 58%, #e6e6e8 100%);
+      box-shadow: 0 2px 9px rgba(55, 65, 88, 0.045);
+      backdrop-filter: blur(16px) saturate(120%);
+      -webkit-backdrop-filter: blur(16px) saturate(120%);
+    }
+
+    .privacy-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 42%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* 点眼睛后显形的地图层 */
+    .map-wrap {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .3s ease;
+      background: #eef0f2 url("assets/map-widget.jpg") left top / 100% 100% no-repeat;
+    }
+    .privacy-card.map-on .map-wrap { opacity: 1; }
+
+    .map-badge {
+      position: absolute;
+      z-index: 1;
+      top: 10px;
+      left: 10px;
+      padding: 5px 9px;
+      border-radius: 7px;
+      background: #7c8494;
+      color: #fff;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      letter-spacing: .2px;
+      box-shadow: 0 2px 6px rgba(40, 50, 72, .12);
+    }
+
+    .map-pin {
+      position: absolute;
+      z-index: 1;
+      left: 52%;
+      top: 45%;
+      width: 34px;
+      height: 44px;
+      transform: translate(-50%, -50%);
+      background: #111418;
+      clip-path: polygon(50% 100%, 4% 46%, 0 32%, 10% 14%, 30% 2%, 70% 2%, 90% 14%, 100% 32%, 96% 46%);
+      filter: drop-shadow(0 3px 4px rgba(20, 25, 35, .25));
+    }
+
+    .map-pin::before {
+      content: "";
+      position: absolute;
+      left: 5px;
+      top: 5px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #fff;
+    }
+
+    .map-pin img {
+      position: absolute;
+      z-index: 1;
+      left: 8px;
+      top: 8px;
+      width: 18px;
+      height: 13px;
+      object-fit: contain;
+      filter: brightness(0);
+    }
+
+    .map-place {
+      position: absolute;
+      z-index: 1;
+      left: 0;
+      right: 0;
+      top: 59%;
+      text-align: center;
+      color: #98a1ad;
+      font-size: 11px;
+      line-height: 15px;
+      font-weight: 600;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, .9);
+    }
+
+    .map-place span {
+      display: block;
+      white-space: nowrap;
+    }
+
+    .amap-logo {
+      display: none !important;
+      position: absolute;
+      z-index: 1;
+      left: 8px;
+      bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      color: #87909c;
+      font-size: 10px;
+      line-height: 12px;
+      font-weight: 700;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, .9);
+    }
+
+    .amap-logo svg {
+      display: block;
+    }
+
+    .eye-btn {
+      position: absolute;
+      z-index: 3;
+      top: 9.2px;
+      right: 4.2px;
+      width: 28px;
+      height: 28px;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: #141518;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .eye-btn .eye-ic {
+      width: 22.8px;
+      height: 19.88px;
+    }
+
+    /* 底图 map-widget.jpg 已抹掉画死的静态眼睛，这里只保留 HTML 一只可点击的眼睛图标 */
+    .eye-ic { display: none; }
+    .eye-ic.eye-on { display: block; }
+
+    .privacy-card.map-on .map-wrap { pointer-events: auto; }
+    .privacy-card { cursor: pointer; }
+
+    /* ---------- 地图选点层 ---------- */
+    .picker {
+      position: absolute;
+      inset: 0;
+      z-index: 70;
+      background: #eef1f5;
+      transform: translateY(100%);
+      transition: transform .36s cubic-bezier(.22, 1, .36, 1);
+      overflow: hidden;
+      visibility: hidden;
+    }
+    body.pick-open .picker { transform: translateY(0); visibility: visible; }
+
+    /* 顶部压一层浅色雾化，保证返回按钮 / 搜索框在密集路名上也能看清 */
+    .picker::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 118px;
+      z-index: 3;
+      pointer-events: none;
+      background: linear-gradient(180deg,
+        rgba(255, 255, 255, .84) 0%,
+        rgba(255, 255, 255, .58) 46%,
+        rgba(255, 255, 255, 0) 100%);
+    }
+
+    .pk-map {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      touch-action: none;
+      cursor: grab;
+      background: #eef1f5;
+    }
+    .pk-map.dragging { cursor: grabbing; }
+
+    /* ---- 真实高德瓦片 ---- */
+    .tk-layer {
+      position: absolute;
+      inset: 0;
+      will-change: transform;
+    }
+    .tk-tile {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 256px;
+      height: 256px;
+      max-width: none;
+      display: block;
+      opacity: 0;
+      transition: opacity .2s ease;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+    }
+    .tk-tile.on { opacity: 1; }
+
+    /* 卡片里的迷你地图：用同一套瓦片渲染 */
+    .map-wrap.live { background: none !important; }
+    .map-wrap.live .tk-layer { z-index: 0; }
+
+    .pk-note {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      z-index: 3;
+      transform: translate(-50%, -50%);
+      padding: 9px 14px;
+      border-radius: 10px;
+      background: rgba(20, 24, 32, .78);
+      color: #fff;
+      font-size: 12.5px;
+      line-height: 17px;
+    }
+
+    /* 缩放按钮 */
+    .pk-zoom {
+      position: absolute;
+      right: 14px;
+      bottom: 258px;
+      z-index: 4;
+      width: 40px;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 4px 14px rgba(24, 32, 48, .18);
+      overflow: hidden;
+    }
+    .pk-zoom button {
+      display: block;
+      width: 40px;
+      height: 40px;
+      border: 0;
+      background: none;
+      color: #23262d;
+      font-size: 21px;
+      line-height: 1;
+      font-weight: 400;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .pk-zoom button + button { border-top: 1px solid #eef0f4; }
+    .pk-zoom button:active { background: #f3f5f9; }
+
+    .pk-attr {
+      position: absolute;
+      left: 14px;
+      bottom: 200px;
+      z-index: 4;
+      font-size: 10px;
+      line-height: 14px;
+      font-weight: 500;
+      color: #7b8492;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, .95);
+      pointer-events: none;
+    }
+
+    .pk-pin {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 40px;
+      height: 52px;
+      transform: translate(-50%, -100%);
+      pointer-events: none;
+      z-index: 2;
+    }
+    .pk-pin::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: #111418;
+      clip-path: polygon(50% 100%, 4% 46%, 0 32%, 10% 14%, 30% 2%, 70% 2%, 90% 14%, 100% 32%, 96% 46%);
+      filter: drop-shadow(0 4px 7px rgba(20, 25, 35, .3));
+    }
+    .pk-pin .head {
+      position: absolute;
+      left: 6px;
+      top: 6px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #fff;
+      display: grid;
+      place-items: center;
+    }
+    .pk-pin .head img { width: 20px; height: 13px; object-fit: contain; filter: brightness(0); }
+    .pk-pin::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      width: 18px;
+      height: 6px;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: rgba(20, 25, 35, .16);
+      filter: blur(2px);
+    }
+
+    .pk-top {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 76px;
+      padding: 14px 14px 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 5;
+    }
+    .pk-back {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 38px;
+      border: 0;
+      border-radius: 50%;
+      background: #fff;
+      color: #23262d;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(24, 32, 48, .26), 0 0 0 1px rgba(24, 32, 48, .05);
+      display: grid;
+      place-items: center;
+    }
+    .pk-search {
+      flex: 1;
+      min-width: 0;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 12px;
+      border-radius: 20px;
+      background: #fff;
+      box-shadow: 0 3px 12px rgba(24, 32, 48, .16);
+    }
+    .pk-search svg { flex: 0 0 auto; opacity: .42; }
+    .pk-search input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 14px;
+      color: #14161a;
+    }
+    .pk-search input::placeholder { color: #9aa1ac; }
+    .pk-search input::-webkit-search-cancel-button { display: none; }
+    .pk-clear {
+      flex: 0 0 auto;
+      width: 18px;
+      height: 18px;
+      border: 0;
+      border-radius: 50%;
+      background: #cfd4dd;
+      color: #fff;
+      font-size: 10px;
+      line-height: 1;
+      display: none;
+      place-items: center;
+      cursor: pointer;
+    }
+    .pk-clear.on { display: grid; }
+
+    .pk-results {
+      position: absolute;
+      left: 62px;
+      right: 14px;
+      top: 62px;
+      z-index: 5;
+      max-height: 336px;
+      overflow: auto;
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(20, 28, 44, .18);
+      display: none;
+      list-style: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .pk-results.on { display: block; }
+    .pk-results li {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 11px 14px;
+      border-bottom: 1px solid #f1f3f7;
+      cursor: pointer;
+    }
+    .pk-results li:last-child { border-bottom: 0; }
+    .pk-results li:active { background: #f5f7fb; }
+    .pk-results .r-name { font-size: 14.5px; font-weight: 500; line-height: 19px; color: #16181d; }
+    .pk-results .r-addr { font-size: 11.5px; line-height: 15px; color: #8c939f; }
+    .pk-results .r-empty { font-size: 13px; color: #9aa1ac; text-align: center; padding: 18px 0; }
+
+    .pk-locate {
+      position: absolute;
+      right: 14px;
+      bottom: 208px;
+      width: 40px;
+      height: 40px;
+      border: 0;
+      border-radius: 50%;
+      background: #fff;
+      color: #4f5c82;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(24, 32, 48, .18);
+      z-index: 4;
+    }
+
+    .pk-sheet {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 14px;
+      z-index: 4;
+      background: #fff;
+      border-radius: 18px;
+      padding: 15px 16px 14px;
+      box-shadow: 0 14px 36px rgba(16, 24, 40, .22);
+    }
+    .pk-name { font-size: 17px; line-height: 23px; font-weight: 600; color: #14161a; }
+    .pk-addr { display: block; margin-top: 5px; font-size: 12.5px; line-height: 17px; color: #7d8493; }
+    .pk-dist { display: block; margin-top: 7px; font-size: 12.5px; line-height: 17px; color: #55617c; font-weight: 500; }
+    .pk-save {
+      width: 100%;
+      margin-top: 13px;
+      height: 46px;
+      border: 0;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #6f7ea8, #4f5c82);
+      color: #fff;
+      font-family: inherit;
+      font-size: 15.5px;
+      font-weight: 600;
+      letter-spacing: .3px;
+      cursor: pointer;
+    }
+
+    /* ---------- 16:9 一类宽屏手机（iPhone 6/7/8/SE、Plus）：按宽等比缩放后，画布比屏幕高约 18%。
+       这里不压扁、不裁切，保持设计原比例：整页可上下滚动，滑到底就是底栏与下半部分内容。
+       圆角全面屏宽高比 ≈0.462（926 逻辑高正好等于整屏），不命中此查询，行为与原来完全一致。 ---------- */
+    @media (max-width: 599px) and (min-aspect-ratio: 463/1000) {
+      html {
+        height: auto;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
+      }
+      /* 不在这里裁切画布：交给页面滚动。用 html body 提高优先级，
+         覆盖文件后面 max-width:599px 里那条 body{overflow:hidden}。 */
+      html body {
+        overflow: visible;
+      }
+    }
+
+    /* ---------- floating tab bar：5 项胶囊（参考图 432x99 实测 1:1） ---------- */
+    .tabbar {
+      position: absolute;
+      left: 22px;
+      right: 22px;
+      bottom: 31px;
+      height: 66px;
+      border-radius: 33px;
+      background: #fefefe;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      box-shadow:
+        0 3px 14px rgba(24, 32, 48, 0.10),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.92);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      padding: 0 7px;
+      box-sizing: border-box;
+      z-index: 30;
+    }
+
+    .tab {
+      position: relative;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 11.5px 0 0;
+      gap: 6px;
+      border: 0;
+      background: none;
+      margin: 0;
+      font-family: inherit;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 选中态：浅灰胶囊（参考图实测 80 x 52 / 圆角 26 / #ececec） */
+    .tab::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 7px;
+      width: 80px;
+      height: 52px;
+      margin-left: -40px;
+      border-radius: 26px;
+      background: #ececec;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      pointer-events: none;
+    }
+
+    .tab.active::before { opacity: 1; }
+
+    .tab .ico {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 26px;
+      pointer-events: none;
+    }
+
+    .tab .ico svg {
+      display: block;
+      margin: 0 !important;
+      pointer-events: none;
+    }
+    .tab .ico .tab-ic {
+      display: block;
+      margin: 0 !important;
+      pointer-events: none;
+      object-fit: contain;
+      -webkit-user-drag: none;
+    }
+
+    .tab .lbl {
+      flex: 0 0 auto;
+      height: 12px;
+      position: relative;
+      font-size: 10.5px;
+      line-height: 12px;
+      font-weight: 500;
+      letter-spacing: 0.1px;
+      color: #0d0d0d;
+      white-space: nowrap;
+    }
+
+    /* 胶囊下方：屏外下一张卡片露出的灰色头部（参考图 1080 系 44,2159 → 1080,2217 原样裁切，
+       含左侧圆角、中间 22px 白隙与右侧被屏边切掉的下一张卡片的露头） */
+    .bottom-strip {
+      position: absolute;
+      left: 17.44px;
+      right: 0;
+      bottom: 0;
+      height: 22.99px;
+      background: url("assets/bottom-strip.png") left bottom / 100% 100% no-repeat;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    @media (min-width: 600px) {
+      body {
+        padding: 22px 0;
+        align-items: center;
+        background: radial-gradient(circle at 50% 25%, #2a3243 0%, #11151c 62%);
+      }
+
+      .phone {
+        border-radius: 36px;
+        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.52);
+      }
+    }
+
+    @media (max-width: 599px) {
+      /* 视口高于 926px（竖屏手机）时，画布下方多出的高度不允许露深色底：
+         只在 --gap 这段高度里画一条由「画布最后一行颜色」淡到页面底色的渐变，无硬边、无条纹。 */
+      html, body {
+        background-color: #f8f7f8;
+        /* 画布下方 --gap 高度内：由画布最后一行颜色过渡到页面底色，接缝无硬边、无深色块 */
+        background-image: linear-gradient(180deg, rgb(246, 246, 246) 0%, #f8f7f8 55%, #f8f7f8 100%);
+        background-repeat: no-repeat;
+        background-size: 100% var(--gap, 0px);
+        background-position: left bottom;
+      }
+      body {
+        overflow: hidden;
+      }
+    }
+
+    /* ---------- 开屏（冷启动 3s） ---------- */
+    .boot {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #000;
+      display: grid;
+      place-items: center;
+      opacity: 1;
+      transition: opacity 620ms ease-in;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .boot.fading { opacity: 0; }
+    .boot img {
+      /* 星环外径 = 屏幕短边 28.26%（与设计稿 407/1440 一致） */
+      width: 28.26vmin;
+      height: auto;
+      display: block;
+      animation: bootLogo 700ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    @keyframes bootLogo {
+      from { opacity: 0; transform: scale(0.88); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+    .boot.done { display: none; }
+  </style>
+<style>
+  /* iOS 27 桌面图标（WebClip）顶部适配：
+     视口被系统压到状态栏下方（crop = screen.height - innerHeight），系统在视口顶部叠加约 24~28px 的
+     “滚动边缘”模糊带，网页侧没有关闭开关。这里把画布按“状态栏下的可用高度”铺满，并把页面顶部 UI
+     下移到刚越过模糊带（屏幕 = 状态栏下沿 + 约 24px，随各机型 crop 自适应）；下部内容与底栏位置不变。
+     普通浏览器 / 安卓 APK 不命中（无 ios-* 类），样式与缩放逻辑同修改前。 */
+  .ios-sb-band { display: none; }
+  html.ios-lb .ios-sb-band {
+    display: block; position: fixed; left: 0; top: 0; width: 100%; height: 18px;
+    background-color: rgb(48, 54, 82); z-index: 2147483647; pointer-events: none;
+  }
+  .top-actions { transform: translateY(max(0px, calc(env(safe-area-inset-top, 0px) - 24px))); }
+  html.ios-lb .top-actions { transform: translateY(var(--ios-shift, 0px)); }
+  html.ios-lb { height: 100%; overflow: hidden; background-color: rgb(48, 54, 82); }
+  html.ios-lb body { overflow: hidden; background-color: rgb(48, 54, 82); }
+  html.ios-lb .hero { --lift: var(--ios-lift, 0px); }
+</style>
+</head>
+<body>
+  <div class="ios-sb-band" aria-hidden="true"></div>
+  <!-- 开屏（冷启动 3s，黑底白星） -->
+  <div class="boot" id="boot" aria-hidden="true">
+    <img src="assets/splash-star.svg" alt="" draggable="false" />
+  </div>
+
+  <div class="phone">
+    <!-- top nav bar -->
+    <div class="top-actions">
+      <button class="nav-btn" type="button" aria-label="扫一扫"
+              style="left:27.9px;top:27.6px;width:23px;height:23px">
+        <img class="nav-ic" src="assets/icons/nav_scan.png" alt="" />
+      </button>
+
+      <button class="nav-btn" type="button" aria-label="客服"
+              style="left:331px;top:27.7px;width:21.9px;height:21.9px">
+        <img class="nav-ic" src="assets/icons/nav_headset.png" alt="" />
+      </button>
+
+      <button class="nav-btn" type="button" aria-label="消息"
+              style="left:377.7px;top:28.5px;width:23.1px;height:19.6px">
+        <svg class="nav-ic" width="23.1" height="19.6" viewBox="0 0 21.4 18.2" aria-hidden="true">
+          <path fill="#ffffff" d="M5.3 0.2 H16.1 A5.2 5.2 0 0 1 21.3 5.4 V9.6 A5.2 5.2 0 0 1 19.4 13.7 L19.4 15.4 L18.2 18.2 L13.8 15.4 H5.3 A5.2 5.2 0 0 1 0.1 8.7 V5.4 A5.2 5.2 0 0 1 5.3 0.2 Z"/>
+          <g fill="#242a44">
+            <rect x="4.7" y="4.0" width="7.2" height="1.9" rx="0.95"/>
+            <rect x="4.7" y="7.6" width="10.0" height="1.9" rx="0.95"/>
+            <rect x="4.7" y="11.2" width="12.2" height="1.9" rx="0.95"/>
+          </g>
+        </svg>
+      </button>
+    </div>
+
+    <!-- hero -->
+    <section class="hero">
+      <div class="hero-bg" aria-hidden="true"></div>
+      <svg class="ribbons" viewBox="0 0 428 310" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="rb1" x1="0" y1="0" x2="1" y2="0.85">
+            <stop offset="0%" stop-color="#e9edf8" stop-opacity="0.1"/>
+            <stop offset="34%" stop-color="#c3cce2" stop-opacity="0.42"/>
+            <stop offset="68%" stop-color="#7d88ad" stop-opacity="0.34"/>
+            <stop offset="100%" stop-color="#d9e0f1" stop-opacity="0.07"/>
+          </linearGradient>
+          <linearGradient id="rb2" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0%" stop-color="#5b6990" stop-opacity="0.05"/>
+            <stop offset="28%" stop-color="#8a96b9" stop-opacity="0.32"/>
+            <stop offset="63%" stop-color="#e9edf7" stop-opacity="0.7"/>
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0.08"/>
+          </linearGradient>
+          <linearGradient id="rb3" x1="0" y1="0" x2="1" y2="0.4">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+            <stop offset="40%" stop-color="#ffffff" stop-opacity="0.52"/>
+            <stop offset="72%" stop-color="#b7c2dd" stop-opacity="0.25"/>
+            <stop offset="100%" stop-color="#5d6a92" stop-opacity="0"/>
+          </linearGradient>
+          <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="1.1"/>
+          </filter>
+        </defs>
+
+        <path filter="url(#soft)" fill="url(#rb1)" d="
+          M -30 118
+          C 55 63, 122 96, 183 116
+          C 257 141, 319 94, 386 112
+          C 407 118, 428 129, 452 132
+          L 452 175
+          C 397 184, 349 166, 300 145
+          C 228 114, 156 157, 84 179
+          C 44 191, 5 190, -30 178 Z"/>
+        <path filter="url(#soft)" fill="url(#rb2)" d="
+          M -20 171
+          C 62 139, 136 184, 208 193
+          C 275 201, 336 165, 414 188
+          C 441 196, 460 207, 474 212
+          L 454 255
+          C 391 249, 335 225, 277 213
+          C 204 198, 129 224, 65 237
+          C 32 244, 6 240, -20 231 Z"/>
+        <path filter="url(#soft)" fill="url(#rb1)" opacity="0.75" d="
+          M -16 78
+          C 52 55, 108 74, 169 96
+          C 241 123, 305 83, 379 101
+          C 405 108, 431 120, 451 124
+          L 451 147
+          C 399 142, 350 120, 300 104
+          C 237 84, 173 124, 105 142
+          C 66 152, 22 148, -16 138 Z"/>
+        <path fill="none" stroke="url(#rb3)" stroke-width="2.3" stroke-linecap="round" filter="url(#soft)" d="
+          M -20 204
+          C 80 178, 142 208, 201 219
+          C 259 230, 306 204, 364 208
+          C 400 211, 426 220, 462 234"/>
+        <path fill="none" stroke="#ffffff" stroke-opacity="0.48" stroke-width="1.2" stroke-linecap="round" filter="url(#soft)" d="
+          M 32 260
+          C 94 206, 157 188, 218 219
+          C 278 250, 335 229, 446 236"/>
+        <path fill="none" stroke="#dbe4f8" stroke-opacity="0.28" stroke-width="1" stroke-linecap="round" d="
+          M -20 146
+          C 70 110, 133 155, 207 173
+          C 279 190, 342 156, 460 177"/>
+      </svg>
+
+      <h1 class="model-name">梅赛德斯-迈巴赫S480</h1>
+
+      <div class="range-row">
+        <span class="range-num" id="rangeNum">167</span>
+        <span class="range-unit">公里</span>
+      </div>
+
+      <div class="fuel">
+        <div class="fuel-bar"><i id="fuelFill"></i></div>
+        <div class="fuel-meta">
+          <img class="fuel-ic" src="assets/icons/fuel.png" alt="" style="width:17.6px;height:17.5px" />
+          <span id="fuelPct">21%</span>
+        </div>
+      </div>
+
+      <div class="car-stage">
+        <img src="assets/car-s480.png" alt="迈巴赫 S 480" />
+      </div>
+    </section>
+
+    <!-- content -->
+    <main class="content">
+      <div class="section-head">
+        <h2>远程控车</h2>
+        <button class="link" type="button">自定义</button>
+      </div>
+
+      <div class="remote-grid">
+        <div class="remote-item">
+          <button class="remote-card lock" type="button" aria-label="已锁定" aria-pressed="false">
+          <svg class="rc-ic rc-shut" width="17.8" height="24.2" viewBox="0 0 45 61" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.19,20.00L8.00,19.71L21.00,19.46L37.00,19.76L42.00,20.69L43.72,22.00L44.44,23.00L44.58,25.00L44.58,30.00L44.28,42.00L43.67,47.00L43.37,51.00L42.43,55.00L41.41,57.00L40.00,58.41L39.00,59.15L36.00,60.14L35.00,60.30L11.00,60.41L8.00,60.06L6.00,59.41L4.00,58.15L2.94,57.00L2.39,56.00L1.65,54.00L0.68,48.00L-0.33,36.00L-0.58,25.00L-0.49,24.00L-0.19,23.00L0.49,22.00L1.00,21.54L2.00,20.87L3.00,20.52ZM8.59,0.00L10.00,-0.36L12.00,-0.52L32.00,-0.54L35.00,-0.35L39.00,0.67L41.00,1.95L42.00,3.06L42.49,4.00L43.25,6.00L44.05,10.00L44.40,13.00L44.34,14.00L44.00,14.43L43.00,14.69L39.00,14.58L38.52,14.00L38.35,12.00L37.34,7.00L36.78,6.00L36.00,5.40L33.00,4.91L29.00,4.67L17.00,4.59L13.00,4.76L11.12,5.00L9.00,5.38L8.00,5.80L7.54,7.00L6.80,10.00L6.43,14.00L6.00,14.48L5.00,14.59L2.00,14.61L1.00,14.40L0.61,14.00L0.53,13.00L0.90,10.00L1.70,6.00L2.74,3.00L4.00,1.66L6.00,0.57ZM19.73,33.00L20.00,32.81L21.00,32.70L24.00,32.76L25.00,33.41L25.54,34.00L25.65,36.00L25.05,42.00L24.70,43.00L24.00,44.16L23.00,44.49L21.00,44.46L20.04,44.00L19.45,43.00L18.71,39.00L18.43,35.00L18.63,34.00Z"/></svg>
+          <svg class="rc-ic rc-open" width="17.6" height="28.6" viewBox="0 0 16 26" aria-hidden="true">
+            <path fill="currentColor" d="M1.6 13 H13.4 C14.3 13 15 13.7 15 14.7 V22.4 C15 24.4 13.6 26 11.8 26 H3.2 C1.4 26 0 24.4 0 22.4 V14.7 C0 13.7 0.7 13 1.6 13 Z"/>
+            <rect x="6.35" y="16.15" width="2" height="4.7" rx="1" fill="#fff"/>
+            <path fill="none" d="M13.9 13.6 V8.2 C13.9 6.6 13.3 5.4 11.9 4.6 L8.3 2.6 C7.3 2 6.4 1.4 5.5 1.2 C4.3 1 3.4 2 3.2 3.8" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          </button>
+          <span class="remote-label">已锁止</span>
+        </div>
+
+        <div class="remote-item">
+          <button class="remote-card trunk" type="button" aria-label="已关闭" aria-pressed="false">
+          <svg class="rc-ic" width="33.3" height="24.2" viewBox="0 0 84 61" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M39.85,0.00L41.00,-0.50L46.00,-0.45L53.00,0.74L54.00,1.10L57.00,1.74L58.00,2.23L60.00,2.73L61.00,3.21L62.00,3.46L65.00,4.66L69.00,6.63L72.00,8.53L75.00,10.80L78.08,14.00L80.19,17.00L80.62,18.00L81.28,19.00L82.33,22.00L82.88,25.00L83.22,28.00L83.15,30.00L82.38,35.00L81.38,38.00L80.72,39.00L80.38,40.00L78.29,43.00L76.00,45.47L74.00,47.28L70.00,50.21L66.00,52.54L64.00,53.46L63.00,53.76L62.00,54.35L56.00,56.45L55.00,56.56L53.00,57.23L48.00,58.16L43.00,58.54L41.00,58.40L40.00,57.81L39.26,57.00L38.55,56.00L38.25,55.00L37.70,54.00L35.56,48.00L33.70,40.00L32.97,32.00L32.97,29.00L33.77,19.00L34.09,18.00L34.76,14.00L36.74,7.00L37.20,6.00L37.77,4.00L38.28,3.00L38.51,2.00ZM42.06,5.00L43.00,4.18L48.00,4.63L53.00,5.60L58.00,6.96L61.00,7.99L67.00,10.73L70.00,12.67L71.67,14.00L74.00,16.20L75.00,17.40L76.18,19.00L77.24,21.00L78.34,24.00L78.50,25.00L78.62,29.00L78.46,32.00L78.35,33.00L77.39,36.00L76.37,38.00L75.00,39.84L74.09,41.00L71.99,43.00L69.00,45.34L66.00,47.28L62.62,49.00L60.00,50.10L56.00,51.52L53.00,52.35L47.00,53.47L43.00,53.66L42.08,53.00L40.89,50.00L40.03,47.00L39.61,46.00L39.23,44.00L38.62,42.00L37.66,36.00L37.48,33.00L37.47,28.00L37.70,23.00L38.66,17.00L39.27,15.00L39.59,13.00ZM26.60,4.00L28.00,3.55L30.00,3.17L30.85,4.00L29.80,7.00L29.00,8.04L28.00,8.43L21.00,9.89L20.00,10.27L17.00,10.83L16.00,11.22L13.00,11.73L11.00,12.38L9.00,12.67L7.00,13.35L5.00,13.62L3.00,14.27L1.00,14.54L0.00,14.87L-0.51,14.00L-0.54,11.00L0.00,9.95ZM27.88,49.00L29.00,49.28L30.04,52.00L30.03,53.00L29.00,53.58L27.00,53.93L26.00,54.33L23.00,54.86L22.00,55.28L19.00,55.77L18.00,56.21L15.00,56.71L14.00,57.10L11.00,57.66L9.00,58.27L7.00,58.60L0.00,60.31L-0.31,60.00L-0.55,59.00L-0.53,56.00L0.00,55.43L3.00,54.66L5.00,54.33L7.00,53.67L9.00,53.39L15.00,51.86ZM23.71,16.00L26.00,15.38L27.00,15.33L27.50,16.00L27.00,19.00L26.00,20.22L23.00,20.76L21.00,21.40L19.00,21.71L17.00,22.35L15.00,22.66L13.00,23.28L11.00,23.59L8.00,24.43L7.00,24.49L4.00,25.37L2.00,25.66L0.00,26.29L-0.29,26.00L-0.55,25.00L-0.51,22.00L0.00,21.41L2.00,20.75L4.00,20.48L15.00,17.82ZM22.11,39.00L26.00,38.17L26.89,39.00L27.13,40.00L27.46,42.00L27.00,42.56L24.00,43.43L22.00,43.72L20.00,44.38L17.00,44.89L16.00,45.30L14.00,45.59L12.00,46.23L9.00,46.76L8.00,47.14L5.00,47.68L0.00,48.97L-0.54,48.00L-0.54,45.00L0.00,44.13L1.00,43.70L4.00,43.21L5.00,42.78L8.00,42.28L9.00,41.92L12.00,41.33L14.00,40.73ZM24.97,27.00L26.00,27.66L26.15,28.00L26.11,31.00L25.00,31.69L23.00,32.28L16.00,33.78L14.00,34.39L12.00,34.71L10.00,35.36L8.00,35.68L6.00,36.29L4.00,36.58L0.00,37.56L-0.45,37.00L-0.55,34.00L-0.39,33.00L0.00,32.60L2.00,32.32L4.00,31.70L6.00,31.39L8.00,30.77L10.00,30.45Z"/></svg>
+          </button>
+          <span class="remote-label">已关闭</span>
+        </div>
+
+        <div class="remote-item">
+          <button class="remote-card book" type="button" aria-label="已关闭" aria-pressed="false">
+          <svg class="rc-ic" width="36.1" height="16.2" viewBox="0 0 91 41" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M-0.61,0.00L0.00,-0.61L1.00,-0.49L1.53,0.00L3.00,2.29L5.00,4.85L7.20,7.00L10.00,9.04L15.00,12.10L16.00,12.46L17.00,13.05L21.00,14.26L26.00,14.46L82.00,14.47L83.00,14.49L84.00,15.10L88.00,12.44L89.00,12.40L90.00,13.09L90.61,14.00L90.62,22.00L90.47,23.00L90.00,23.51L89.00,23.93L88.00,23.81L87.00,23.37L85.00,21.73L84.00,21.65L83.00,22.12L78.00,22.15L77.00,22.82L76.99,23.00L78.36,25.00L78.73,26.00L79.23,29.00L79.18,31.00L78.45,34.00L77.15,36.00L76.00,37.28L75.00,38.12L73.00,39.41L71.00,40.17L70.00,40.37L36.00,40.41L33.00,40.18L31.00,39.44L29.00,38.48L27.00,36.70L25.52,35.00L24.56,33.00L24.40,30.00L24.62,27.00L25.42,25.00L26.54,23.00L26.00,22.15L20.00,22.82L17.00,23.81L16.00,24.44L15.00,24.72L14.00,25.42L13.00,25.77L10.00,27.67L6.00,30.83L3.00,34.33L1.33,37.00L1.00,37.38L0.00,37.71L-0.55,37.00L-0.64,36.00ZM32.40,24.00L33.00,23.66L35.00,23.26L36.00,23.22L67.00,23.17L69.00,23.43L70.00,23.62L70.90,24.00L72.00,24.76L73.16,26.00L74.03,28.00L74.18,29.00L74.05,31.00L73.18,33.00L72.36,34.00L71.24,35.00L69.00,35.86L68.00,36.05L35.00,36.02L32.03,35.00L30.85,34.00L30.00,32.86L29.60,32.00L29.21,30.00L29.61,27.00L31.00,25.04Z"/></svg>
+          </button>
+          <span class="remote-label">已关闭</span>
+        </div>
+
+        <div class="remote-item">
+          <button class="remote-card power" type="button" aria-label="已关闭" aria-pressed="false">
+          <svg class="rc-ic" width="31.3" height="20.2" viewBox="0 0 79 51" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M37.83,0.00L41.00,-0.39L73.00,-0.37L74.55,0.00L76.06,1.00L77.00,2.25L77.35,3.00L77.62,4.00L77.83,6.00L77.85,42.00L77.77,45.00L77.29,47.00L75.70,49.00L74.00,50.15L72.00,50.34L10.00,50.32L9.00,50.23L7.00,49.25L5.00,47.40L3.70,45.00L-0.05,29.00L-0.16,28.00L-0.02,26.00L0.61,24.00L1.77,22.00L3.00,20.74L4.00,19.98L22.00,8.44L29.00,3.78L33.00,1.60L36.00,0.48ZM37.40,4.00L38.00,3.69L39.00,3.50L43.00,3.06L72.00,3.10L73.00,3.46L73.60,4.00L73.91,5.00L73.99,6.00L73.99,21.00L73.00,22.08L72.00,21.95L71.00,22.05L14.00,21.95L11.00,21.97L10.00,22.11L9.77,22.00L9.56,21.00L10.00,20.65L32.00,6.46L35.00,4.81ZM39.53,8.00L41.00,7.66L43.00,7.56L68.00,7.56L69.06,8.00L69.00,14.00L68.65,16.00L68.32,17.00L68.00,17.14L25.00,17.12L24.71,17.00L27.00,14.96L28.00,14.47L30.00,12.99L35.00,9.81L37.00,8.80Z"/></svg>
+          </button>
+          <span class="remote-label">已关闭</span>
+        </div>
+      </div>
+
+      <div class="dots" aria-hidden="true">
+        <i class="active"></i>
+        <i></i>
+      </div>
+
+      <div class="menu-grid">
+        <div class="menu-col">
+          <button class="menu-card" type="button">
+            <span class="label">车辆中心</span>
+            <span class="illus" aria-hidden="true">
+          <img class="illus-ic" src="assets/icons/car.png" alt="" style="width:23.67px;height:15.00px" />
+            </span>
+          </button>
+
+          <button class="menu-card route" type="button">
+            <span class="label">行程数据</span>
+            <span class="illus" aria-hidden="true">
+          <img class="illus-ic" src="assets/icons/route.png" alt="" style="width:19.33px;height:17.33px" />
+            </span>
+          </button>
+        </div>
+
+        <div class="privacy-card map-on" id="privacyCard">
+          <div class="map-wrap" id="mapWrap">
+            <span class="map-badge" id="mapBadge" hidden>64 米</span>
+
+            <span class="map-pin" aria-hidden="true" hidden>
+              <img src="assets/icons/car.png" alt="" />
+            </span>
+
+            <span class="map-place" id="mapPlace" aria-hidden="true" hidden>
+              <span>吴中区东吴外国语</span>
+              <span>高等师范学校</span>
+              <span>附属实验中学</span>
+            </span>
+
+            <span class="amap-logo" aria-hidden="true" hidden>
+              <svg width="18" height="18" viewBox="0 0 18 18">
+                <path d="M2 2.5 L16.5 8.8 L8.3 11.2 Z" fill="#2bb6e8" />
+                <path d="M2 2.5 L8.3 11.2 L6.2 15.5 Z" fill="#53cdd6" />
+                <path d="M8.3 11.2 L16.5 8.8 L6.2 15.5 Z" fill="#7bd23f" />
+              </svg>
+              <span>高德地图</span>
+            </span>
+          </div>
+
+          <button class="eye-btn" id="eyeBtn" type="button" aria-label="显示地图">
+            <img class="eye-ic eye-off" src="assets/icons/eye_off.png" alt="" style="width:22.8px;height:19.88px" />
+            <svg class="eye-ic eye-on" width="18" height="15.67" viewBox="0 0 24 21" aria-hidden="true">
+              <path d="M12 3C6.8 3 2.6 6.1 1 10.5 2.6 14.9 6.8 18 12 18s9.4-3.1 11-7.5C21.4 6.1 17.2 3 12 3z" fill="#121316"/>
+              <circle cx="12" cy="10.5" r="4.84" fill="#fff"/>
+              <circle cx="12" cy="10.5" r="3.08" fill="#121316"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- 远程温控：压在底栏胶囊下方（胶囊浮在它上面） -->
+    <button class="service-feature" type="button">
+      <img class="rf-thumb" src="assets/remote-climate-thumb.jpg" alt="" />
+      <span class="rf-copy">
+        <span class="rf-title">远程温控(发动机启动)</span>
+        <span class="rf-sub">发动机启动后可用</span>
+      </span>
+    </button>
+
+    <!-- 屏外卡片的灰色头部：从胶囊下方露出 -->
+    <div class="bottom-strip" aria-hidden="true"></div>
+
+    <!-- tab bar -->
+    <nav class="tabbar" aria-label="底部导航">
+      <button class="tab" type="button" onclick="location.href='discover.html'" aria-label="发现">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/discover.png" alt="" style="width:20.8px;height:20.8px" /></span>
+        <span class="lbl">发现</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='service.html'" aria-label="服务">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/service.png" alt="" style="width:31.6px;height:19.6px" /></span>
+        <span class="lbl">服务</span>
+      </button>
+      <button class="tab active" type="button" aria-label="车辆">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/car.png" alt="" style="width:26.4px;height:26px" /></span>
+        <span class="lbl">车辆</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='shop.html'" aria-label="商店">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/shop.png" alt="" style="width:24px;height:22.8px" /></span>
+        <span class="lbl">商店</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='profile.html'" aria-label="我的">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/mine.png" alt="" style="width:26px;height:22.8px" /></span>
+        <span class="lbl">我的</span>
+      </button>
+    </nav>
+
+    <!-- 地图选点层 -->
+    <section class="picker" id="picker" aria-hidden="true" aria-label="选择位置">
+      <div class="pk-map" id="pkMap">
+        <div class="pk-pin" aria-hidden="true"><span class="head"><img src="assets/icons/car.png" alt="" /></span></div>
+      </div>
+
+      <div class="pk-top">
+        <button class="pk-back" id="pkBack" type="button" aria-label="返回">✕</button>
+        <div class="pk-search">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="7" cy="7" r="5.1" fill="none" stroke="#14161a" stroke-width="1.7"/>
+            <path d="M10.8 10.8 L14 14" stroke="#14161a" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <input id="pkQ" type="search" placeholder="搜索地点、地址" autocomplete="off" />
+          <button class="pk-clear" id="pkClear" type="button" aria-label="清空">✕</button>
+        </div>
+      </div>
+
+      <ul class="pk-results" id="pkResults"></ul>
+
+      <button class="pk-locate" id="pkLocate" type="button" aria-label="回到我的位置">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <circle cx="10" cy="10" r="1.5" fill="currentColor"/>
+          <path d="M10 1.6v3M10 15.4v3M1.6 10h3M15.4 10h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+
+      <div class="pk-zoom" role="group" aria-label="地图缩放">
+        <button id="pkZoomIn" type="button" aria-label="放大">＋</button>
+        <button id="pkZoomOut" type="button" aria-label="缩小">－</button>
+      </div>
+
+      <div class="pk-attr">© 高德地图</div>
+      <div class="pk-note" id="pkNote" hidden>地图加载失败，请检查网络</div>
+
+      <div class="pk-sheet">
+        <div class="pk-name" id="pkName">吴中区东吴外国语高等师范学校附属实验中学</div>
+        <span class="pk-addr" id="pkAddr">苏州市吴中区吴中大道 1188 号</span>
+        <span class="pk-dist" id="pkDist">距您 1.3 公里</span>
+        <button class="pk-save" id="pkSave" type="button">保存该位置</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      var phone = document.querySelector(".phone");
+      /* 读取状态栏安全区高度：黑色透明状态栏（black-translucent）的 WebClip 视口铺满整屏
+         （innerHeight ≈ screen.height，crop=0），此时用 env(safe-area-inset-top) 判断内容起点；
+         测试可通过 window.__iosSafeTop 注入；读不到时按 iPhone 典型值 59 兜底 */
+      function safeTop() {
+        if (window.__iosSafeTop != null) return Number(window.__iosSafeTop) || 0;
+        try {
+          var d = document.createElement('div');
+          d.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+          (document.body || document.documentElement).appendChild(d);
+          var v = parseFloat(getComputedStyle(d).paddingTop) || 0;
+          if (d.parentNode) d.parentNode.removeChild(d);
+          return v > 0 ? v : 59;
+        } catch (e) { return 59; }
+      }
+      function fit() {
+        var h = window.__vwH();
+        var w = window.innerWidth || 428;
+        var ph = document.querySelector('.phone');
+        var root = document.documentElement;
+        /* iOS 27 桌面图标（WebClip）：视口落在状态栏下方（crop = screen.height - innerHeight），
+           系统在视口顶部叠加约 24~28px 的模糊带。画布按整屏高度还原 1:1 并上移 crop（只显示旧
+           “透明状态栏”方案下状态栏下方那段），顶栏图标/标题块按 --ios-shift / --ios-lift 下移到
+           刚越过模糊带（状态栏下沿 + 24px，随机型自适应）；其余内容与底栏保持 1:1。
+           普通浏览器 / 安卓 APK 不命中 lb，仍走原逻辑。 */
+        var std = (window.navigator.standalone === true) ||
+                  !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        var ih = window.innerHeight || 0;
+        var sh = (window.screen && window.screen.height) || 0;
+        var lb = std && w < 600 && ih > 0 && sh > 0 && (sh - ih) >= 24 && (sh - ih) <= 150;
+        /* 黑色透明状态栏（black-translucent）的 WebClip：视口铺满整屏（crop≈0），无法再用 crop 判断，走同一套顶部适配 */
+        var fs = std && w < 600 && ih > 0 && sh > 0 && (sh - ih) <= 24;
+        if (lb || fs) root.classList.add('ios-lb'); else root.classList.remove('ios-lb');
+        if ((lb || fs) && ph) {
+          var crop = Math.max(0, sh - ih);
+          var sx = w / 428, sy = (fs ? ih : sh) / 926;
+          /* 顶部 UI 起点（屏内 pt）：视口在状态栏下方时 = 状态栏高度 + 24；全屏透明状态栏时 = 安全区 + 20（约 79） */
+          var inset = fs ? Math.max(79, safeTop() + 20) - crop : crop + 24;
+          var shift = Math.max(0, inset / sy - 27.6);
+          var lift  = Math.max(0, (inset + 23 * sy + 6) / sy - 79.9);
+          root.style.setProperty('--ios-top', crop + 'px');
+          root.style.setProperty('--ios-shift', shift + 'px');
+          root.style.setProperty('--ios-lift', lift + 'px');
+          ph.style.transformOrigin = 'top center';
+          ph.style.transform = (fs ? '' : 'translateY(-' + crop + 'px) ') + 'scale(' + sx + ',' + sy + ')';
+          document.body.style.height = ih + 'px';
+          root.style.setProperty('--s', sx);
+          root.style.setProperty('--gap', '0px');
+          return;
+        }
+        root.style.removeProperty('--ios-top');
+        root.style.removeProperty('--ios-shift');
+        root.style.removeProperty('--ios-lift');
+        var s = w >= 600 ? Math.min(1, w / 428, h / 926) : w / 428;
+        if (ph) {
+          ph.style.transformOrigin = 'top center';
+          ph.style.transform = 'scale(' + s + ')';
+        }
+        document.body.style.height = (926 * s) + 'px';
+        root.style.setProperty('--s', s);
+        root.style.setProperty('--gap', Math.max(0, h - 926 * s) + 'px');
+      }
+      fit();
+      requestAnimationFrame(fit);
+      [80, 200, 450, 900, 1600].forEach(function (t) { setTimeout(fit, t); });
+      window.addEventListener('resize', fit);
+      window.addEventListener('pageshow', fit);
+      window.addEventListener('orientationchange', fit);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+
+      // 开屏：冷启动播一次，3s 后收起（2380ms 开始淡出 + 620ms）
+      (function () {
+        var boot = document.getElementById("boot");
+        if (!boot) return;
+        var seen = false;
+        try { seen = sessionStorage.getItem("app.boot.v1") === "1"; } catch (e) {}
+        if (seen) { boot.classList.add("done"); return; }
+        try { sessionStorage.setItem("app.boot.v1", "1"); } catch (e) {}
+        setTimeout(function () { boot.classList.add("fading"); }, 2380);
+        setTimeout(function () { boot.classList.add("done"); }, 3020);
+      })();
+
+      // 远程控车：四个按钮可点击，再点一次还原；激活态底部变红并同步图标/文案
+      (function () {
+        var cards = document.querySelectorAll(".remote-grid .remote-card");
+        var WORDS = {
+          lock: ["已锁止", "已解锁"],
+          trunk: ["已关闭", "已打开"],
+          book: ["已关闭", "已开启"],
+          power: ["已关闭", "已启动"]
+        };
+        function keyOf(btn) {
+          if (btn.classList.contains("lock")) return "lock";
+          if (btn.classList.contains("trunk")) return "trunk";
+          if (btn.classList.contains("book")) return "book";
+          return "power";
+        }
+        for (var i = 0; i < cards.length; i++) {
+          (function (btn) {
+            btn.setAttribute("aria-pressed", "false");
+            btn.addEventListener("click", function () {
+              var on = btn.classList.toggle("on");
+              var text = WORDS[keyOf(btn)][on ? 1 : 0];
+              btn.setAttribute("aria-pressed", on ? "true" : "false");
+              btn.setAttribute("aria-label", text);
+              var label = btn.parentNode && btn.parentNode.querySelector(".remote-label");
+              if (label) label.textContent = text;
+            });
+          })(cards[i]);
+        }
+      })();
+
+      // 定位卡：默认毛玻璃隐藏地图，点眼睛切换
+      var card = document.getElementById("privacyCard");
+      var eye = document.getElementById("eyeBtn");
+      if (card && eye) {
+        eye.addEventListener("click", function () {
+          var on = card.classList.toggle("map-on");
+          eye.setAttribute("aria-label", on ? "隐藏地图" : "显示地图");
+        });
+      }
+
+      // 续航 / 油量：与「我的」页编辑资料（localStorage app.profile.v1）同步
+      (function () {
+        var elNum = document.getElementById("rangeNum");
+        var elFill = document.getElementById("fuelFill");
+        var elPct = document.getElementById("fuelPct");
+        var d = {};
+        try {
+          var raw = localStorage.getItem("app.profile.v1");
+          if (raw) d = JSON.parse(raw) || {};
+        } catch (e) { d = {}; }
+
+        var r = parseInt(d.range, 10);
+        if (elNum && isFinite(r) && r >= 0 && String(d.range || "").trim() !== "") {
+          elNum.textContent = String(r);
+        }
+        var f = parseInt(d.fuel, 10);
+        if (isFinite(f) && String(d.fuel || "").trim() !== "") {
+          f = Math.min(100, Math.max(0, f));
+          if (elFill) elFill.style.width = f + "%";
+          if (elPct) elPct.textContent = f + "%";
+        }
+
+        // 把「页面上实际显示的值」推给桌面小组件：不只是数值一致，
+        // 冷启动有 profile 也推、没 profile 也推（沿用默认 167 / 21），
+        // 并顺带更新组件上的「同步于 …」时间。
+        var shownRange = elNum ? String(elNum.textContent).replace(/[^0-9]/g, "") : "";
+        var shownFuel = elPct ? String(elPct.textContent).replace(/[^0-9]/g, "") : "";
+        var latEl = document.querySelector(".model-name .lat");
+        var cjkEl = document.querySelector(".model-name .cjk");
+        var model = (latEl && cjkEl)
+          ? String(latEl.textContent).trim() + " " + String(cjkEl.textContent).trim()
+          : ((document.querySelector(".model-name") || {}).textContent || "").trim();
+        try {
+          fetch("/__w?model=" + encodeURIComponent(model)
+            + "&range=" + encodeURIComponent(shownRange)
+            + "&fuel=" + encodeURIComponent(shownFuel),
+            { cache: "no-store" }).catch(function () {});
+        } catch (e) {}
+      })();
+
+      // 地图卡上的距离：资料里设了「地图距离」就固定显示它（优先于选点算出的真实距离）；
+      // 没设则回落到选点结果，再没有就保持隐藏（与参考图一致）
+      window.__applyProfileDist = function () {
+        var badge = document.getElementById("mapBadge");
+        if (!badge) return;
+        var d = {};
+        try {
+          var raw = localStorage.getItem("app.profile.v1");
+          if (raw) d = JSON.parse(raw) || {};
+        } catch (e) { d = {}; }
+
+        var n = parseFloat(String(d.dist == null ? "" : d.dist).replace(/[^0-9.]/g, ""));
+        if (isFinite(n) && n >= 0) {
+          var num = String(parseFloat(n.toFixed(2)));
+          badge.textContent = num + " " + (d.distUnit === "m" ? "米" : "公里");
+          badge.hidden = false;
+          return;
+        }
+
+        var rd = null;
+        try { rd = JSON.parse(localStorage.getItem("app.map.v1") || "null"); } catch (e) { rd = null; }
+        if (rd && isFinite(rd.dist)) {
+          var m = +rd.dist;
+          badge.textContent = m < 1000 ? Math.round(m) + " 米" : (m / 1000).toFixed(1) + " 公里";
+          badge.hidden = false;
+        } else {
+          badge.hidden = true;
+        }
+      };
+      window.__applyProfileDist();
+
+      // 地图选点逻辑见 assets/map-picker.js（真实高德瓦片 + 逆地理编码）
+    })();
+
+  </script>
+  <script src="assets/map-picker.js"></script>
+</body>
+</html>

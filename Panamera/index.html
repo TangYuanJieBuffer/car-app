@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>
+/* iOS WebClip：系统状态栏把视口压到栏下，底图顶部为旧通知栏预留的空白带会与状态栏叠加，
+   使「车辆数据」等首屏内容离系统顶部过远。这里把画布按整屏高度还原并整体上移一个状态栏高度，
+   空白带被状态栏吸收、内容贴近系统顶部；非 WebClip / 安卓 APK 不命中，1:1 不变。 */
+(function(){try{
+  var std=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+  var ih=window.innerHeight||0,sh=(window.screen&&window.screen.height)||0,crop=sh-ih;
+  if(std&&window.innerWidth<600&&crop>=24&&crop<=150){
+    var r=document.documentElement;
+    r.classList.add('ios-lb');
+    r.style.setProperty('--ios-top',crop+'px');
+  }
+}catch(e){}})();
+</script>
+<title>保时捷 App</title>
+<script>
+(function(){
+  var next='welcome.html';
+  try{
+    var a=JSON.parse(localStorage.getItem('car718.activation.v1')||'null');
+    if(a&&a.activated){
+      var expired=false;
+      if(a.expireAt){var t=Date.parse(a.expireAt);if(!isNaN(t)&&t<Date.now())expired=true;}
+      if(!expired)next='discover.html';
+    }
+  }catch(e){}
+  location.replace(next);
+})();
+</script>
+</head>
+<body style="background:#000">
+<p style="color:#fff;text-align:center;margin-top:40vh;font-family:sans-serif"><a href="welcome.html" style="color:#fff">进入应用</a></p>
+</body>
+</html>

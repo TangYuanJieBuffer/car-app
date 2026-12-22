@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+  /* 未激活守卫：先于任何渲染执行。未激活时只能停留在 login.html，
+     直接打开 index/discover/shop/profile/service 都会被退回登录页。 */
+  (function () {
+    var KEY = 'app.activation.v1', MODEL = 'S480';
+    // file:// 仅用于本地预览与截图（APK 内页面一律走 https://app.local）
+    if (location.protocol === 'file:') return;
+    function norm(s) { return String(s || '').toUpperCase().replace(/[\s\-_·.]+/g, ''); }
+    /* 兼容两种写入形态：显式 activated:true，或旧版只写了 {model, code} */
+    /* WebClip / Safari 下 ITP 会清 localStorage，用同源 cookie（benz_act）兜底 */
+    function fromCookie() {
+      try {
+        var m = document.cookie.match(/(?:^|;\s*)benz_act=([^;]*)/);
+        if (!m) return null;
+        var c = JSON.parse(decodeURIComponent(m[1]));
+        return c && typeof c === 'object' ? c : null;
+      } catch (e) { return null; }
+    }
+    function ready() {
+      var a = null;
+      try { a = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { a = null; }
+      if (!a || norm(a.model) !== norm(MODEL)) a = fromCookie();
+      if (!a || norm(a.model) !== norm(MODEL)) return false;
+      if (a.expireAt && new Date(a.expireAt).getTime() < Date.now()) return false;
+      return a.activated === true || !!a.code;
+    }
+    function guard() {
+      if (ready()) return true;
+      try { document.documentElement.style.visibility = 'hidden'; } catch (e) {}
+      location.replace('login.html');
+      return false;
+    }
+    guard();
+    window.addEventListener('pageshow', function (e) { if (e.persisted) guard(); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) return;
+      setTimeout(function () { if (!document.hidden) guard(); }, 500);
+    });
+  })();
+  </script>
+  <script>
+  /* 首帧即锁定缩放比：用上一页算好的比例，跨页切换时底栏不出现任何一帧偏差 */
+  (function () {
+    function vh() {
+      var vv = (window.visualViewport && window.visualViewport.height) || 0;
+      var ih = window.innerHeight || 0;
+      var ch = document.documentElement.clientHeight || 0;
+      var sh = (window.screen && window.screen.height) || 0;
+      if (sh > 0 && ih > 0 && sh > ih * 1.35) sh = 0;   // 安卓 WebView 可能返回物理像素，忽略
+      var std = (window.navigator.standalone === true) ||
+                !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      // 桌面图标（WebClip）是无工具栏全屏：按整屏高度取比例，画布才能满宽、两侧不露白
+      if (std) return Math.max(vv, ih, ch, sh) || 926;
+      return Math.max(vv, ih, ch) || 926;
+    }
+    /* 手机端一律按「宽度」定比例：428×926 与主流 iPhone 宽高比几乎一致（0.462），
+       按宽缩放才能满宽铺满，左右绝不会露出底色；高度不足的那一点交给 --gap 渐变兜底。 */
+    function calc(h) {
+      var w = window.innerWidth || 428;
+      return w >= 600 ? Math.min(1, w / 428, h / 926) : w / 428;
+    }
+    var hit = 0;
+    try { hit = parseFloat(sessionStorage.getItem('__frameS')) || 0; } catch (e) { hit = 0; }
+    var real = calc(vh());
+    var use = (hit > 0.2 && Math.abs(hit - real) < 0.02) ? hit : real;
+    /* 画布固定 926 逻辑高：按宽缩放后，iPhone 上 926×W/428 正好等于整屏高度，
+       底栏落在屏幕底部；不随 innerHeight 变化，避免底部锚定的元素错位。 */
+    var hh = vh();
+    var st = document.documentElement.style;
+    st.setProperty('--s', use);
+    st.setProperty('--gap', Math.max(0, hh - 926 * use) + 'px');
+    window.__vwH = vh;
+    window.__fitCalc = function () {
+      var h = vh(), v = calc(h), s2 = document.documentElement.style;
+      s2.setProperty('--s', v);
+      s2.setProperty('--gap', Math.max(0, h - 926 * v) + 'px');
+      try { sessionStorage.setItem('__frameS', v); } catch (e) {}
+      return v;
+    };
+  })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#eaf5ff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="车控" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>发现 · 推荐</title>
+  <style>
+    :root {
+      --frame-w: 428px;
+      --frame-h: 926px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: #11151c;
+    }
+
+    body {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .phone {
+      position: relative;
+      transform: scale(var(--s, 1));
+      transform-origin: top center;
+      width: var(--frame-w);
+      height: var(--frame-h);
+      flex: 0 0 var(--frame-w);
+      overflow: hidden;
+      background: #fff;
+      isolation: isolate;
+    }
+
+    .bg-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      user-select: none;
+      -webkit-user-drag: none;
+      z-index: 1;
+    }
+
+    /* 轮播层：只覆盖页面顶部 540px（5 张图在此之前完全一致），
+       切换时只有这块交叉淡入，页面其余部分保持静止 */
+    .carousel {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 540px;
+      overflow: hidden;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .slide {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 926px;
+      display: block;
+      opacity: 0;
+      transition: opacity 620ms ease;
+      user-select: none;
+      -webkit-user-drag: none;
+      will-change: opacity;
+    }
+
+    .slide.on { opacity: 1; }
+
+    .hot {
+      position: absolute;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      z-index: 10;
+    }
+
+    .swipe-zone {
+      position: absolute;
+      left: 16px;
+      top: 134px;
+      width: 396px;
+      height: 412px;
+      z-index: 8;
+      touch-action: pan-y;
+      cursor: pointer;
+    }
+
+    .dot-hot {
+      position: absolute;
+      top: 509px;
+      width: 15px;
+      height: 16px;
+      z-index: 12;
+    }
+
+    @media (min-width: 600px) {
+      body {
+        padding: 22px 0;
+        align-items: center;
+        background: radial-gradient(circle at 50% 25%, #2a3243 0%, #11151c 62%);
+      }
+      .phone {
+        border-radius: 36px;
+        box-shadow: 0 30px 90px rgba(0, 0, 0, .52);
+      }
+    }
+
+    @media (max-width: 599px) {
+      /* 视口高于 926px 时，只在 --gap 高度内由画布最后一行颜色淡到页面底色，不留深色底 */
+      html, body {
+        background-color: #ebeff6;
+        /* 画布下方 --gap 高度内：由画布最后一行颜色过渡到页面底色，接缝无硬边、无深色块 */
+        background-image: linear-gradient(180deg, rgb(197, 212, 231) 0%, #ebeff6 55%, #ebeff6 100%);
+        background-repeat: no-repeat;
+        background-size: 100% var(--gap, 0px);
+        background-position: left bottom;
+      }
+      body { overflow: hidden; }
+    }
+    /* ---------- 16:9 一类宽屏手机（iPhone 6/7/8/SE、Plus）：按宽等比缩放后，画布比屏幕高约 18%。
+       这里不压扁、不裁切，保持设计原比例：整页可上下滚动，滑到底就是底栏与下半部分内容。
+       圆角全面屏宽高比 ≈0.462（926 逻辑高正好等于整屏），不命中此查询，行为与原来完全一致。 ---------- */
+    @media (max-width: 599px) and (min-aspect-ratio: 463/1000) {
+      html {
+        height: auto;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
+      }
+      /* 不在这里裁切画布：交给页面滚动。用 html body 提高优先级，
+         覆盖文件后面 max-width:599px 里那条 body{overflow:hidden}。 */
+      html body {
+        overflow: visible;
+      }
+    }
+
+    /* ---------- floating tab bar：5 项胶囊（参考图 432x99 实测 1:1） ---------- */
+    .tabbar {
+      position: absolute;
+      left: 22px;
+      right: 22px;
+      bottom: 31px;
+      height: 66px;
+      border-radius: 33px;
+      background: #fefefe;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      box-shadow:
+        0 3px 14px rgba(24, 32, 48, 0.10),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.92);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      padding: 0 7px;
+      box-sizing: border-box;
+      z-index: 30;
+    }
+
+    .tab {
+      position: relative;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 11.5px 0 0;
+      gap: 6px;
+      border: 0;
+      background: none;
+      margin: 0;
+      font-family: inherit;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 选中态：浅灰胶囊（参考图实测 80 x 52 / 圆角 26 / #ececec） */
+    .tab::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 7px;
+      width: 80px;
+      height: 52px;
+      margin-left: -40px;
+      border-radius: 26px;
+      background: #ececec;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      pointer-events: none;
+    }
+
+    .tab.active::before { opacity: 1; }
+
+    .tab .ico {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 26px;
+      pointer-events: none;
+    }
+
+    .tab .ico svg {
+      display: block;
+      margin: 0 !important;
+      pointer-events: none;
+    }
+
+    .tab .lbl {
+      flex: 0 0 auto;
+      height: 12px;
+      position: relative;
+      font-size: 10.5px;
+      line-height: 12px;
+      font-weight: 500;
+      letter-spacing: 0.1px;
+      color: #0d0d0d;
+      white-space: nowrap;
+    }
+
+  
+    .tab .ico .tab-ic{display:block;margin:0!important;pointer-events:none;object-fit:contain;-webkit-user-drag:none;}
+</style>
+<style>
+  /* iOS 27 桌面图标（WebClip）顶部适配：
+     视口被系统压到状态栏下方（crop = screen.height - innerHeight），系统在视口顶部叠加约 24~28px 的
+     “滚动边缘”模糊带，网页侧没有关闭开关。这里把画布按“状态栏下的可用高度”铺满，并把页面顶部 UI
+     下移到刚越过模糊带（屏幕 = 状态栏下沿 + 约 24px，随各机型 crop 自适应）；下部内容与底栏位置不变。
+     普通浏览器 / 安卓 APK 不命中（无 ios-* 类），样式与缩放逻辑同修改前。 */
+  .ios-sb-band { display: none; }
+  html.ios-lb .ios-sb-band {
+    display: block; position: fixed; left: 0; top: 0; width: 100%; height: 18px;
+    background-color: rgb(200, 236, 255); z-index: 2147483647; pointer-events: none;
+  }
+  html.ios-lb { height: 100%; overflow: hidden; background-color: rgb(200, 236, 255); }
+  /* 下移 PAD 后顶部露出一条 6px 底色，与状态栏带同色，避免接缝 */
+  html.ios-lb body { overflow: hidden; background-color: rgb(200, 236, 255); }
+</style>
+</head>
+<body>
+  <div class="ios-sb-band" aria-hidden="true"></div>
+  <div class="phone">
+    <!-- 静态底层：轮播区以外的一切都由它显示，永远不动 -->
+    <img class="bg-layer" src="assets/ref_d1_2x_nav4.jpg" alt="" />
+
+    <!-- 轮播层：只在顶部区域内交叉淡入 -->
+    <div class="carousel" id="carousel">
+      <img class="slide on" src="assets/ref_d1_2x_nav4.jpg" alt="" />
+      <img class="slide" src="assets/ref_d2_2x_nav4.jpg" alt="" />
+      <img class="slide" src="assets/ref_d3_2x_nav4.jpg" alt="" />
+      <img class="slide" src="assets/ref_d4_2x_nav4.jpg" alt="" />
+      <img class="slide" src="assets/ref_d5_2x_nav4.jpg" alt="" />
+    </div>
+
+    <!-- 轮播图点击/滑动区域 -->
+    <div class="swipe-zone" id="swipeZone" aria-label="轮播图切换"></div>
+
+    <!-- 轮播圆点热区（背景图里已画出圆点，这里只负责点击） -->
+    <button class="hot dot-hot" data-i="0" style="left:174px" aria-label="第1张"></button>
+    <button class="hot dot-hot" data-i="1" style="left:190px" aria-label="第2张"></button>
+    <button class="hot dot-hot" data-i="2" style="left:207px" aria-label="第3张"></button>
+    <button class="hot dot-hot" data-i="3" style="left:223px" aria-label="第4张"></button>
+    <button class="hot dot-hot" data-i="4" style="left:239px" aria-label="第5张"></button>
+
+    <!-- 频道标签热区 -->
+    <button class="hot" style="left:8px;top:84px;width:52px;height:32px" aria-label="推荐"></button>
+    <button class="hot" style="left:62px;top:84px;width:52px;height:32px" aria-label="此刻"></button>
+    <button class="hot" style="left:116px;top:84px;width:52px;height:32px" aria-label="活动"></button>
+    <button class="hot" style="left:170px;top:84px;width:52px;height:32px" aria-label="群组"></button>
+
+    <!-- 搜索框热区 -->
+    <button class="hot" style="left:16px;top:22px;width:324px;height:42px" aria-label="搜索"></button>
+
+    <!-- 底部胶囊导航 -->
+    <nav class="tabbar" aria-label="底部导航">
+      <button class="tab active" type="button" aria-label="发现">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/discover.png" alt="" style="width:20.8px;height:20.8px" /></span>
+        <span class="lbl">发现</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='service.html'" aria-label="服务">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/service.png" alt="" style="width:31.6px;height:19.6px" /></span>
+        <span class="lbl">服务</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='index.html'" aria-label="车辆">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/car.png" alt="" style="width:26.4px;height:26px" /></span>
+        <span class="lbl">车辆</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='shop.html'" aria-label="商店">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/shop.png" alt="" style="width:24px;height:22.8px" /></span>
+        <span class="lbl">商店</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='profile.html'" aria-label="我的">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/mine.png" alt="" style="width:26px;height:22.8px" /></span>
+        <span class="lbl">我的</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var phoneFrame = document.querySelector('.phone');
+      /* 读取状态栏安全区高度：黑色透明状态栏（black-translucent）的 WebClip 视口铺满整屏
+         （innerHeight ≈ screen.height，crop=0），此时用 env(safe-area-inset-top) 判断内容起点；
+         测试可通过 window.__iosSafeTop 注入；读不到时按 iPhone 典型值 59 兜底 */
+      function safeTop() {
+        if (window.__iosSafeTop != null) return Number(window.__iosSafeTop) || 0;
+        try {
+          var d = document.createElement('div');
+          d.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+          (document.body || document.documentElement).appendChild(d);
+          var v = parseFloat(getComputedStyle(d).paddingTop) || 0;
+          if (d.parentNode) d.parentNode.removeChild(d);
+          return v > 0 ? v : 59;
+        } catch (e) { return 59; }
+      }
+      function fit() {
+        var h = window.__vwH();
+        var w = window.innerWidth || 428;
+        var ph = document.querySelector('.phone');
+        var root = document.documentElement;
+        /* iOS 27 桌面图标（WebClip）：视口落在状态栏下方（crop = screen.height - innerHeight），
+           系统在视口顶部叠加约 24~28px 的模糊带。画布按可用宽高铺满，整体下移 PAD=6px，
+           使搜索框顶落在状态栏下沿 + 约 25px（刚越过模糊带）；底栏仍贴屏幕底。
+           普通浏览器 / 安卓 APK 不命中 lb，仍走原逻辑。 */
+        var std = (window.navigator.standalone === true) ||
+                  !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        var ih = window.innerHeight || 0;
+        var sh = (window.screen && window.screen.height) || 0;
+        var lb = std && w < 600 && ih > 0 && sh > 0 && (sh - ih) >= 24 && (sh - ih) <= 150;
+        /* 黑色透明状态栏（black-translucent）的 WebClip：视口铺满整屏（crop≈0），走同一套整页下移适配 */
+        var fs = std && w < 600 && ih > 0 && sh > 0 && (sh - ih) <= 24;
+        if (lb || fs) root.classList.add('ios-lb'); else root.classList.remove('ios-lb');
+        if ((lb || fs) && ph) {
+          var PAD, sx, sy;
+          if (fs) {
+            /* 整屏透明状态栏：搜索框在画布 22px 处，按 (屏高 - 顶部起点) 重算纵向比例并整体下移 PAD，
+               使搜索框顶落在状态栏安全区 + 20（约 79pt，越过系统模糊带），底栏仍贴屏幕底 */
+            var topInset = Math.max(79, safeTop() + 20) - Math.max(0, sh - ih);
+            sx = w / 428;
+            sy = (ih - topInset) / (926 - 22);
+            PAD = topInset - 22 * sy;
+          } else {
+            /* PAD=6：搜索框原在画布 22px 处（屏内 72pt）略压模糊线，整体下移 6px 后落在状态栏下沿 + 25pt，刚过线 */
+            PAD = 6;
+            sx = w / 428; sy = (ih - PAD) / 926;
+          }
+          ph.style.transformOrigin = 'top center';
+          ph.style.transform = 'translateY(' + PAD + 'px) scale(' + sx + ',' + sy + ')';
+          document.body.style.height = ih + 'px';
+          root.style.setProperty('--s', sx);
+          root.style.setProperty('--gap', '0px');
+          return;
+        }
+        var s = w >= 600 ? Math.min(1, w / 428, h / 926) : w / 428;
+        if (ph) {
+          ph.style.transformOrigin = 'top center';
+          ph.style.transform = 'scale(' + s + ')';
+        }
+        document.body.style.height = (926 * s) + 'px';
+        root.style.setProperty('--s', s);
+        root.style.setProperty('--gap', Math.max(0, h - 926 * s) + 'px');
+      }
+      fit();
+      requestAnimationFrame(fit);
+      [80, 200, 450, 900, 1600].forEach(function (t) { setTimeout(fit, t); });
+      window.addEventListener('resize', fit);
+      window.addEventListener('pageshow', fit);
+      window.addEventListener('orientationchange', fit);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+    })();
+
+    (function () {
+      var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+      var zone = document.getElementById('swipeZone');
+      var cur = 0;
+      var timer = null;
+      var DELAY = 3200;      // 轮播间隔
+      var FADE = 620;        // 交叉淡入时长，与 CSS transition 保持一致
+      var busy = false;
+
+      slides.forEach(function (im, i) { im.style.zIndex = i; });
+
+      /* 透明状态栏全屏模式：顶部 PAD 补底色随当前轮播图首行颜色变化，边缘在模糊带内也无接缝 */
+      var SLIDE_BG = ['rgb(193,236,254)','rgb(253,254,246)','rgb(163,188,214)','rgb(213,193,185)','rgb(128,109,87)'];
+      function syncTopBg() {
+        if (document.documentElement.classList.contains('ios-lb')) {
+          document.body.style.backgroundColor = SLIDE_BG[cur] || '';
+        }
+      }
+      syncTopBg();
+
+      function show(i) {
+        var next = (i + slides.length) % slides.length;
+        if (next === cur || busy) { return; }
+        cur = next;
+        busy = true;
+        slides.forEach(function (el, idx) {
+          el.classList.toggle('on', idx === cur);
+        });
+        syncTopBg();
+        setTimeout(function () { busy = false; }, FADE + 40);
+      }
+
+      function startAuto() {
+        if (timer) return;
+        timer = setInterval(function () { show(cur + 1); }, DELAY);
+      }
+
+      function stopAuto() {
+        if (timer) { clearInterval(timer); timer = null; }
+      }
+
+      function resetAuto() {
+        stopAuto();
+        startAuto();
+      }
+
+      document.querySelectorAll('.dot-hot').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          show(Number(btn.dataset.i));
+          resetAuto();
+        });
+      });
+
+      var startX = 0;
+      var suppressClick = false;
+      zone.addEventListener('touchstart', function (e) {
+        stopAuto();
+        startX = e.touches[0].clientX;
+      }, { passive: true });
+      zone.addEventListener('touchend', function (e) {
+        var dx = e.changedTouches[0].clientX - startX;
+        if (Math.abs(dx) > 30) {
+          show(cur + (dx < 0 ? 1 : -1));
+          suppressClick = true;
+          setTimeout(function () { suppressClick = false; }, 350);
+        }
+        resetAuto();
+      }, { passive: true });
+      zone.addEventListener('click', function (e) {
+        if (suppressClick) return;
+        var r = zone.getBoundingClientRect();
+        show(cur + (e.clientX - r.left > r.width / 2 ? 1 : -1));
+        resetAuto();
+      });
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) stopAuto(); else startAuto();
+      });
+
+      startAuto();
+    })();
+  </script>
+</body>
+</html>

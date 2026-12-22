@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>
+/* iOS WebClip：系统状态栏把视口压到栏下，底图顶部为旧通知栏预留的空白带会与状态栏叠加，
+   使「车辆数据」等首屏内容离系统顶部过远。这里把画布按整屏高度还原并整体上移一个状态栏高度，
+   空白带被状态栏吸收、内容贴近系统顶部；非 WebClip / 安卓 APK 不命中，1:1 不变。 */
+(function(){try{
+  var std=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+  var ih=window.innerHeight||0,sh=(window.screen&&window.screen.height)||0,crop=sh-ih;
+  if(std&&window.innerWidth<600&&crop>=24&&crop<=150){
+    var r=document.documentElement;
+    r.classList.add('ios-lb');
+    r.style.setProperty('--ios-top',crop+'px');
+  }
+}catch(e){}})();
+</script>
+<title>车辆小组件 · 保时捷</title>
+<link rel="stylesheet" href="style.css?v=202612192345">
+</head>
+<body class="t-dark">
+<div class="screen">
+<div class="shot">
+  <img src="assets/widget_bg_cayenne.jpg?v=202612181950" class="shot-img" alt="车辆小组件">
+  <!-- 动态数值：与头像弹窗资料联动 -->
+  <div class="wg-val wg-fuel"  data-wg="fuel">50<span class="wg-unit">%</span></div>
+  <div class="wg-val wg-range" data-wg="range">421<span class="wg-unit">km</span></div>
+  <div class="wg-val wg-mile"  data-wg="mile">9839<span class="wg-unit">km</span></div>
+  <!-- 点击数值区编辑 -->
+  <a class="hot" style="left:74%;top:48.6%;width:24%;height:4.3%" href="javascript:void(0)" data-open-profile></a>
+  <a class="hot" style="left:74%;top:52.2%;width:24%;height:4.3%" href="javascript:void(0)" data-open-profile></a>
+  <a class="hot" style="left:74%;top:55.5%;width:24%;height:4.3%" href="javascript:void(0)" data-open-profile></a>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js?v=202612192255"></script>
+</body>
+</html>

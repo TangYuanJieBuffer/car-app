@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script>
+(function(){try{var a=JSON.parse(localStorage.getItem('car718.activation.v1')||'null');if(a&&a.activated){if(a.expireAt){var t=Date.parse(a.expireAt);if(!isNaN(t)&&t<Date.now())return;}location.replace('discover.html');}}catch(e){}})();
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>
+/* iOS WebClip：系统状态栏把视口压到栏下，底图顶部为旧通知栏预留的空白带会与状态栏叠加，
+   使「车辆数据」等首屏内容离系统顶部过远。这里把画布按整屏高度还原并整体上移一个状态栏高度，
+   空白带被状态栏吸收、内容贴近系统顶部；非 WebClip / 安卓 APK 不命中，1:1 不变。 */
+(function(){try{
+  var std=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+  var ih=window.innerHeight||0,sh=(window.screen&&window.screen.height)||0,crop=sh-ih;
+  if(std&&window.innerWidth<600&&crop>=24&&crop<=150){
+    var r=document.documentElement;
+    r.classList.add('ios-lb');
+    r.style.setProperty('--ios-top',crop+'px');
+  }
+}catch(e){}})();
+</script>
+<title>登录 · 保时捷</title>
+<link rel="stylesheet" href="style.css?v=202612192345">
+</head>
+<body class="t-dark">
+<div class="screen">
+<div class="top-gap"></div>
+<div class="shot login-shot">
+
+  <!-- 干净背景（已擦除全部文字/控件，仅保留虚化底图） -->
+  <img src="assets/pg_login.jpg?v=202612152110" class="shot-img" alt="">
+
+  <!-- 返回 -->
+  <button class="lg-back" id="lgBack" type="button" aria-label="返回">
+    <svg viewBox="0 0 24 44" aria-hidden="true"><polyline points="19,4 5,22 19,40" fill="none" stroke="#fff" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+
+  <!-- 标题 -->
+  <div class="lg-title">请登录您的账号</div>
+  <div class="lg-sub">未注册的手机号在登录后将同步注册保时捷账号</div>
+
+  <!-- 激活码 -->
+  <div class="lg-field">
+    <input id="lgCode" class="lg-input" type="text" maxlength="32"
+           placeholder="请输入激活码" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+    <span class="lg-line" id="lgLine"></span>
+  </div>
+
+  <!-- 获取验证码（校验激活码并激活登录） -->
+  <button class="lg-getcode" id="lgGetCode" type="button">获取验证码</button>
+  <div class="lg-tip" id="lgTip"></div>
+
+  <!-- 协议勾选 -->
+  <label class="lg-agree lg-agree1">
+    <input type="checkbox" id="lgAgree1" checked>
+    <span class="lg-box" aria-hidden="true"></span>
+    <span class="lg-txt">我已阅读并同意<a href="agreement.html">《一般条款和条件》</a>、<a href="agreement.html">《Porsche ID隐私政策》</a>、<a href="agreement.html">《保时捷App隐私政策》</a>和<a href="agreement.html">《用户协议》</a></span>
+  </label>
+  <label class="lg-agree lg-agree2">
+    <input type="checkbox" id="lgAgree2" checked>
+    <span class="lg-box" aria-hidden="true"></span>
+    <span class="lg-txt">我同意按照上述政策处理敏感个人信息、向境外接收方提供个人信息及与第三方共享个人信息</span>
+  </label>
+
+</div>
+<div class="bottom-gap"></div>
+</div>
+
+<script>
+(function () {
+  // ============ 配置：车型标识与激活接口 ============
+  var API_ORIGIN = '';                             // 留空 = 同源（部署到带 /activation 反代的站点走这条）；跨域时填 https://api.xxx.com
+  var API_DEV_ORIGIN = 'http://8.135.59.217:8888'; // 本机/局域网调试用
+  var VEHICLE_MODEL = 'Panamera';                   // 本机车型标识（与后台"车辆型号"对应，后台型号名称包含 Panamera 即可）
+  var ACT_KEY = 'car718.activation.v1';            // 本机激活状态（仅记录，不作为免激活登录凭据）
+  var LOCAL_HOST = /^(localhost|127\.\d|0\.0\.0\.0|\[?::1\]?|192\.168\.|10\.\d|172\.(1[6-9]|2\d|3[01])\.)/i;
+
+  function apiBase() {
+    if (API_ORIGIN) return String(API_ORIGIN).replace(/\/+$/, '');
+    if (location.protocol === 'file:') return API_DEV_ORIGIN;
+    if (LOCAL_HOST.test(location.hostname)) return API_DEV_ORIGIN;
+    return '';
+  }
+  var ACT_URL = apiBase() + '/activation/activate';
+  // ================================================
+
+  var codeInput = document.getElementById('lgCode');
+  var line = document.getElementById('lgLine');
+  var getCode = document.getElementById('lgGetCode');
+  var tip = document.getElementById('lgTip');
+  var agree1 = document.getElementById('lgAgree1');
+  var agree2 = document.getElementById('lgAgree2');
+  var tipTimer = null;
+  var activating = false;
+
+  function normCode(s) { return String(s || '').toUpperCase().replace(/[\s\-_·.]+/g, ''); }
+
+  function saveAct(data, code) {
+    var a = {
+      activated: true,
+      model: VEHICLE_MODEL,
+      code: (data && data.actCode) || code,
+      activatedAt: (data && data.activatedAt) || new Date().toISOString(),
+      expireAt: (data && (data.expireAt || data.exp)) || undefined
+    };
+    try { localStorage.setItem(ACT_KEY, JSON.stringify(a)); } catch (e) {}
+    return a;
+  }
+
+  // sticky=true 时提示不自动消失（用于展示后端返回的错误）
+  function showTip(msg, sticky) {
+    tip.textContent = msg || '';
+    tip.classList.toggle('show', !!msg);
+    clearTimeout(tipTimer);
+    if (msg && !sticky) tipTimer = setTimeout(function () { tip.classList.remove('show'); }, 2600);
+  }
+
+  function syncBtn() {
+    var ok = /^[A-Z0-9]{4,32}$/.test(normCode(codeInput.value)) && !activating;
+    getCode.classList.toggle('ready', ok);
+  }
+
+  codeInput.addEventListener('input', function () {
+    var v = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32);
+    if (v !== codeInput.value) codeInput.value = v;
+    showTip('');
+    syncBtn();
+  });
+  codeInput.addEventListener('focus', function () { line.classList.add('focus'); });
+  codeInput.addEventListener('blur', function () { line.classList.remove('focus'); });
+  codeInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); submitAct(); }
+  });
+
+  function checkAgree() {
+    if (!agree1.checked || !agree2.checked) {
+      showTip('请先阅读并勾选同意相关条款', true);
+      return false;
+    }
+    return true;
+  }
+
+  // 校验激活码：POST /activation/activate {code, model:'Panamera'}
+  // 成功 → 保存激活状态并跳转 discover.html；失败 → 显示后端返回的提示
+  // 注意：本机即使已激活过，下次登录仍需重新输入激活码
+  function submitAct() {
+    if (activating) return;
+    var raw = codeInput.value.trim();
+    if (!raw) { codeInput.focus(); showTip('请输入激活码', true); return; }
+    if (!checkAgree()) return;
+    var code = normCode(raw);
+    if (!/^[A-Z0-9]{4,32}$/.test(code)) {
+      showTip('激活码格式不正确，请核对后重试', true);
+      return;
+    }
+
+    activating = true;
+    showTip('');
+    getCode.textContent = '激活中…';
+    syncBtn();
+
+    var finish = function (ok, res, msg) {
+      activating = false;
+      getCode.textContent = '获取验证码';
+      if (ok) {
+        saveAct(res, code);
+        location.href = 'discover.html';
+      } else {
+        showTip(msg || '激活失败，请核对激活码', true);
+        syncBtn();
+      }
+    };
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', ACT_URL, true);
+    xhr.setRequestHeader('Content-Type', 'application/json;charset=UTF-8');
+    xhr.timeout = 12000;
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) return;
+      if (xhr.status < 200 || xhr.status >= 300) {
+        finish(false, null, '激活服务不可用，请检查网络或稍后重试（HTTP ' + xhr.status + '）');
+        return;
+      }
+      var json = null;
+      try { json = JSON.parse(xhr.responseText); } catch (e) {}
+      if (!json || json.code !== 0) {
+        finish(false, null, (json && json.msg) ? json.msg : '激活失败，请核对激活码');
+        return;
+      }
+      finish(true, json.data || {}, null);
+    };
+    xhr.ontimeout = function () { finish(false, null, '激活请求超时，请检查网络后重试'); };
+    xhr.onerror = function () { finish(false, null, '无法连接激活服务，请检查网络'); };
+    xhr.send(JSON.stringify({ code: code, model: VEHICLE_MODEL }));
+  }
+
+  getCode.addEventListener('click', submitAct);
+
+  // 返回协议页
+  document.getElementById('lgBack').addEventListener('click', function () {
+    if (history.length > 1) history.back(); else location.href = 'agreement.html';
+  });
+
+  syncBtn();
+})();
+</script>
+</body>
+</html>

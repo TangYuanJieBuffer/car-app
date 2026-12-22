@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4f6f8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="路虎" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>路虎智能驭领</title>
+  <script>
+  /* iOS WebClip 入口：已激活直接进车辆页，未激活走引导 → 登录激活 */
+  (function () {
+    var KEY = 'app.activation.v1', CKEY = 'ls_act', MODEL = 'LandRoverSport';
+    function norm(s) { return String(s || '').toUpperCase().replace(/[\s\-_·.]+/g, ''); }
+    function ok(a) { return !!a && norm(a.model) === norm(MODEL) && (a.activated === true || a.code); }
+    var pass = false;
+    try { pass = ok(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) {}
+    if (!pass) {
+      try {
+        var m = document.cookie.match(new RegExp('(?:^|;\\s*)' + CKEY + '=([^;]*)'));
+        if (m && ok(JSON.parse(decodeURIComponent(m[1])))) pass = true;
+      } catch (e) {}
+    }
+    location.replace(pass ? 'index.html' : 'welcome.html');
+  })();
+  </script>
+</head>
+<body style="background:#fff">
+  <p style="color:#333;text-align:center;margin-top:40vh;font-family:sans-serif"><a href="welcome.html" style="color:#333">进入应用</a></p>
+</body>
+</html>

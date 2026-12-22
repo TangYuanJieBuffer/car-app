@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script>
+(function(){try{var a=JSON.parse(localStorage.getItem('car718.activation.v1')||'null');if(a&&a.activated){if(a.expireAt){var t=Date.parse(a.expireAt);if(!isNaN(t)&&t<Date.now())return;}location.replace('discover.html');}}catch(e){}})();
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>
+/* iOS WebClip：系统状态栏把视口压到栏下，底图顶部为旧通知栏预留的空白带会与状态栏叠加，
+   使「车辆数据」等首屏内容离系统顶部过远。这里把画布按整屏高度还原并整体上移一个状态栏高度，
+   空白带被状态栏吸收、内容贴近系统顶部；非 WebClip / 安卓 APK 不命中，1:1 不变。 */
+(function(){try{
+  var std=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+  var ih=window.innerHeight||0,sh=(window.screen&&window.screen.height)||0,crop=sh-ih;
+  if(std&&window.innerWidth<600&&crop>=24&&crop<=150){
+    var r=document.documentElement;
+    r.classList.add('ios-lb');
+    r.style.setProperty('--ios-top',crop+'px');
+  }
+}catch(e){}})();
+</script>
+<title>欢迎 · 保时捷</title>
+<link rel="stylesheet" href="style.css?v=202612192345">
+</head>
+<body class="t-dark">
+<div class="screen">
+<div class="top-gap"></div>
+<div class="shot" id="shot">
+  <!-- 即时兜底：首帧图秒开显示，绝不黑屏 -->
+  <img class="welcome-first" src="assets/welcome_first.jpg" alt="">
+  <!-- 视频：HTML 直接声明 src + preload=auto，边解析边下载；JS 一就绪就 play()。
+       雪碧图只在视频失败时按需加载，绝不与视频抢首屏带宽。 -->
+  <video class="welcome-video" id="welcomeVideo" muted loop playsinline webkit-playsinline
+         preload="auto" src="assets/login_web.mp4?v=202612180042" poster="assets/welcome_first.jpg"></video>
+  <!-- 雪碧图动画：视频播不了时的兜底（168帧/12fps GPU 合成） -->
+  <div class="welcome-bg" id="welcomeBg"></div>
+  <a class="welcome-btn" href="agreement.html">下一步</a>
+</div>
+<div class="bottom-gap"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js?v=202612192255"></script>
+<script>
+/* 视频优先：首帧图秒开铺底 → 视频边解析边下载、就绪即播 → 只有视频失败/卡死才启用雪碧图兜底。
+   关键：不再一开始就拉 1.9MB 雪碧图，避免它和 1.3MB 视频抢带宽导致视频晚 4-5 秒才播。 */
+(function(){
+  var bg=document.getElementById('welcomeBg');
+  var video=document.getElementById('welcomeVideo');
+  var SPRITE='assets/welcome_sprite.jpg?v=202612180042';
+  var COLS=12, ROWS=14, TOTAL=COLS*ROWS, FPS=12, frameDur=1000/FPS;
+  var start=null, raf=null, running=false, ready=false, videoOK=false, spriteStarted=false;
+  var videoTimer=setTimeout(enableSprite,4000); // 视频 4s 还没起来就启用兜底动画，避免静止
+
+  /* --- 雪碧图动画（仅视频失败时按需加载） --- */
+  function paint(idx){
+    var col=idx%COLS, row=Math.floor(idx/COLS);
+    bg.style.backgroundPosition=(col/(COLS-1)*100)+'% '+(row/(ROWS-1)*100)+'%';
+  }
+  function loop(ts){
+    if(!running) return;
+    if(start===null) start=ts;
+    paint(Math.floor((ts-start)/frameDur)%TOTAL);
+    raf=requestAnimationFrame(loop);
+  }
+  function animPlay(){ if(running||!ready||videoOK) return; running=true; start=null; raf=requestAnimationFrame(loop); }
+  function animPause(){ running=false; if(raf) cancelAnimationFrame(raf); raf=null; }
+  function enableSprite(){
+    if(spriteStarted||videoOK) return;
+    spriteStarted=true;
+    var pre=new Image();
+    pre.onload=function(){
+      bg.style.backgroundImage='url('+SPRITE+')';
+      paint(0); ready=true;
+      if(!videoOK){ bg.classList.add('ready'); animPlay(); }
+    };
+    pre.src=SPRITE;
+  }
+
+  /* --- 视频：src 已在 HTML 声明 + preload=auto，一就绪就 play --- */
+  function playNow(){
+    if(videoOK||!video) return;
+    try{ var p=video.play(); if(p&&p.catch) p.catch(function(){ enableSprite(); }); }
+    catch(e){ enableSprite(); }
+  }
+  function reveal(){
+    if(videoOK) return;
+    videoOK=true; clearTimeout(videoTimer); animPause();
+    try{video.play();}catch(e){}       // 继续后台循环播放
+    video.classList.add('playing');
+  }
+  if(video){
+    ['playing','timeupdate'].forEach(function(ev){
+      video.addEventListener(ev,function(){ if(!video.paused && video.currentTime>0) reveal(); });
+    });
+    video.addEventListener('error',enableSprite);
+    video.addEventListener('stalled',function(){ setTimeout(function(){ if(!videoOK) enableSprite(); },1500); });
+    playNow();
+    if(document.readyState==='complete') playNow();
+    else window.addEventListener('load',playNow);
+    document.addEventListener('touchstart',function(){ if(video&&video.paused) playNow(); },{passive:true});
+  }
+
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden){ animPause(); if(video) try{video.pause();}catch(e){} }
+    else { animPlay(); if(video) playNow(); }
+  });
+})();
+</script>
+</body>
+</html>

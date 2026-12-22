@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>
+/* iOS WebClip：系统状态栏把视口压到栏下，底图顶部为旧通知栏预留的空白带会与状态栏叠加，
+   使「车辆数据」等首屏内容离系统顶部过远。这里把画布按整屏高度还原并整体上移一个状态栏高度，
+   空白带被状态栏吸收、内容贴近系统顶部；非 WebClip / 安卓 APK 不命中，1:1 不变。 */
+(function(){try{
+  var std=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+  var ih=window.innerHeight||0,sh=(window.screen&&window.screen.height)||0,crop=sh-ih;
+  if(std&&window.innerWidth<600&&crop>=24&&crop<=150){
+    var r=document.documentElement;
+    r.classList.add('ios-lb');
+    r.style.setProperty('--ios-top',crop+'px');
+  }
+}catch(e){}})();
+</script>
+<title>服务 · 保时捷</title>
+<link rel="stylesheet" href="style.css?v=202612192345">
+<script>document.documentElement.classList.add("ios-lb");document.documentElement.style.setProperty("--ios-top","59px");</script></head>
+<body class="t-light">
+<div class="screen">
+<div class="shot carousel auto-banner">
+  <div class="svc-title">保时捷服务</div>
+  <img class="base-img" src="assets/slides/service-01.jpg?v=202612152110" alt="">
+  <div class="banner" style="top:15.00%;height:18.00%" data-banner="0" data-dots="svc-dots1">
+    <img class="bimg on" src="assets/banner/service-01_0.jpg" alt="">
+    <img class="bimg" src="assets/banner/service-02_0.jpg" alt="">
+    <img class="bimg" src="assets/banner/service-03_0.jpg" alt="">
+    <img class="bimg" src="assets/banner/service-04_0.jpg" alt="">
+  </div>
+  <div class="banner" style="top:48.00%;height:17.47%" data-banner="1" data-dots="svc-dots2">
+    <img class="bimg on" src="assets/banner/service-01_1_v2.jpg?v=202612151915" alt="">
+    <img class="bimg" src="assets/banner/service-02_1_v2.jpg?v=202612151915" alt="">
+    <img class="bimg" src="assets/banner/service-03_1_v2.jpg?v=202612151915" alt="">
+    <img class="bimg" src="assets/banner/service-04_1_v2.jpg?v=202612151915" alt="">
+  </div>
+  <!-- 轮播指示点：跟随 banner 切换高亮 -->
+  <div class="banner-dots light" id="svc-dots1" style="top:32.76%"><i class="on"></i><i></i><i></i><i></i></div>
+  <div class="banner-dots light" id="svc-dots2" style="top:65.97%"><i class="on"></i><i></i><i></i><i></i></div>
+  <!-- 购车服务 banner + 4 图标 -->
+  <a class="hot" style="left:4%;top:19.17%;width:92%;height:13.5%" href="javascript:void(0)" data-toast="心动找车"></a>
+  <a class="hot" style="left:0;top:35.46%;width:25%;height:7%" href="javascript:void(0)" data-toast="预约试驾"></a>
+  <a class="hot" style="left:25%;top:35.46%;width:25%;height:7%" href="javascript:void(0)" data-toast="全部车型"></a>
+  <a class="hot" style="left:50%;top:35.46%;width:25%;height:7%" href="javascript:void(0)" data-toast="定制爱车"></a>
+  <a class="hot" style="left:75%;top:35.46%;width:25%;height:7%" href="javascript:void(0)" data-toast="心动找车"></a>
+  <!-- 车主服务 banner -->
+  <a class="hot" style="left:4%;top:47.57%;width:92%;height:18%" href="javascript:void(0)" data-toast="四时有礼"></a>
+  <!-- 车主服务图标 两行 -->
+  <a class="hot" style="left:0;top:68.99%;width:25%;height:11%" href="javascript:void(0)" data-toast="服务预约"></a>
+  <a class="hot" style="left:25%;top:68.99%;width:25%;height:11%" href="javascript:void(0)" data-toast="上门取送车"></a>
+  <a class="hot" style="left:50%;top:68.99%;width:25%;height:11%" href="javascript:void(0)" data-toast="保时捷援助"></a>
+  <a class="hot" style="left:75%;top:68.99%;width:25%;height:11%" href="javascript:void(0)" data-toast="事故救援"></a>
+  <a class="hot" style="left:0;top:79.23%;width:25%;height:11%" href="javascript:void(0)" data-toast="交车仪式"></a>
+  <a class="hot" style="left:25%;top:79.23%;width:25%;height:11%" href="javascript:void(0)" data-toast="寻找经销商"></a>
+  <a class="hot" style="left:50%;top:79.23%;width:25%;height:11%" href="javascript:void(0)" data-toast="用车指南"></a>
+  <a class="hot" style="left:75%;top:79.23%;width:25%;height:11%" href="javascript:void(0)" data-toast="车辆说明书"></a>
+  <a class="hot" style="left:0;top:88.54%;width:33%;height:5.5%" href="javascript:void(0)" data-toast="产品与服务"></a>
+  <a class="hot" style="left:33%;top:88.54%;width:34%;height:5.5%" href="javascript:void(0)" data-toast="共行 致远"></a>
+  <a class="hot" style="left:67%;top:88.54%;width:33%;height:5.5%" href="javascript:void(0)" data-toast="动力电池回收"></a>
+  <!-- 统一底部导航 -->
+  <img class="navbar" src="assets/nav/nav_service.png?v=202612152110" alt="">
+  <a class="hot" style="left:0%;top:92.42%;width:20%;height:4.30%" href="discover.html"></a>
+  <a class="hot" style="left:20%;top:92.42%;width:20%;height:4.30%" href="featured.html"></a>
+  <a class="hot" style="left:40%;top:92.42%;width:20%;height:4.30%" href="car.html"></a>
+  <a class="hot" style="left:60%;top:92.42%;width:20%;height:4.30%" href="service.html"></a>
+  <a class="hot" style="left:80%;top:92.42%;width:20%;height:4.30%" href="mine.html"></a>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js?v=202612192255"></script>
+</body>
+</html>

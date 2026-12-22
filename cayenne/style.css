@@ -1,0 +1,311 @@
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#000}
+html,body{height:100%;width:100%;overflow:hidden;background:var(--bg)}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+body.t-dark{--bg:#000}
+body.t-light{--bg:#fff}
+
+/* 整页铺满；顶部/底部通知栏与手势条区域留空（透明，不放任何占位图） */
+.screen{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:transparent}
+/* 原截图 1440×3168：顶部通知栏 150px、底部手势条 68px，按屏宽等比换算 */
+.top-gap{display:none;flex:0 0 0;height:0;width:100%;background:transparent}
+.bottom-gap{display:none;flex:0 0 0;height:0;width:100%;background:transparent}
+
+/* 旧状态栏占位节点已全部移除，样式保留仅为兼容旧缓存 */
+.statusbar-slot{display:none;flex:0 0 0;height:0;width:100%;overflow:hidden;background:transparent}
+.statusbar-slot img{display:none}
+
+/* 内容区：1:1 截图铺满；热区相对内容区定位 */
+.shot{position:relative;flex:1 1 auto;width:100%;overflow:hidden;background:transparent}
+.shot-img{display:block;width:100%;height:100%;object-fit:fill}
+
+/* 整页底图：固定不动，只有 banner 区域切换 */
+.shot .base-img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
+
+/* 图片轮播窗口：只在 banner 区域切换，界面框架静止 */
+.banner{position:absolute;left:0;width:100%;overflow:hidden;z-index:1}
+.banner img{
+  position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;
+  transform:translateX(101%);z-index:0;
+  transition:transform .7s cubic-bezier(.45,.05,.2,1);
+  will-change:transform;backface-visibility:hidden;
+}
+/* 当前图从右侧滑入，旧图向左滑出：两图水平分列，文字不叠加 */
+.banner img.on{transform:translateX(0);z-index:2;opacity:1}
+/* 旧图必须完全不透明并留在左侧，避免半透明图叠出残影 */
+.banner img.out{transform:translateX(-101%);z-index:1;opacity:1}
+
+/* 轮播指示点：跟随 .banner 切换高亮 */
+.banner-dots{position:absolute;left:0;width:100%;display:flex;justify-content:center;align-items:center;gap:1.1%;z-index:3;height:1.2%}
+.banner-dots i{display:block;width:1.9%;height:36%;max-width:26px;border-radius:20px;background:rgba(150,150,150,.55);transition:background .3s,width .3s}
+.banner-dots i.on{background:#fff;width:5.2%;max-width:70px}
+/* 深色底上的指示点(发现/精选/服务)用白点；浅色底(我的)用深色 */
+.banner-dots.dark i{background:rgba(255,255,255,.45)}
+.banner-dots.dark i.on{background:#fff}
+.banner-dots.light i{background:rgba(120,120,120,.45)}
+.banner-dots.light i.on{background:#111}
+
+/* 固定 UI 控件层：从 banner 图中剥离，轮播时保持静止 */
+.fixed-ui{position:absolute;inset:0;z-index:4;pointer-events:none}
+/* 搜索框 */
+.fixed-search{position:absolute;left:3.8%;top:4.3%;width:90.8%;height:5.05%;
+  display:flex;align-items:center;gap:3%;padding:0 3%;box-sizing:border-box;
+  background:rgba(46,46,46,.86);border-radius:10px;color:#fff;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.fixed-search .ic{font-size:4.6vw;line-height:1;opacity:.95}
+.fixed-search .tx{font-size:4.6vw;letter-spacing:1px}
+/* tab 文字 + 下划线 */
+.fixed-tab{position:absolute;top:10.1%;height:2%;color:#fff;font-size:4.4vw;
+  text-align:center;display:flex;align-items:center;justify-content:center;letter-spacing:2px;
+  text-shadow:0 1px 4px rgba(0,0,0,.55)}
+.fixed-tab.on:after{content:"";position:absolute;left:28%;right:28%;bottom:-2px;height:3px;background:#fff;border-radius:2px}
+
+/* 兼容早期横向滑动结构（保留但不再使用） */
+.carousel .slides{display:none}
+.carousel .slide{display:none}
+
+/* 欢迎页：首帧图秒开铺底 → 雪碧图预加载完成后淡入覆盖 → 视频能播再覆盖 */
+.welcome-first{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;z-index:0;display:block;transition:opacity .4s ease}
+.welcome-bg{
+  position:absolute;inset:0;z-index:1;overflow:hidden;opacity:0;
+  background-repeat:no-repeat;background-size:1200% 1400%;background-position:0 0;
+  will-change:background-position,opacity;transform:translateZ(0);transition:opacity .4s ease;
+}
+.welcome-bg.ready{opacity:1}
+.welcome-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;z-index:2;opacity:0;transition:opacity .35s ease}
+.welcome-video.playing{opacity:1}
+.welcome-btn{
+  position:absolute;left:6%;top:93%;width:88%;height:6.5%;z-index:5;
+  display:flex;align-items:center;justify-content:center;
+  background:#fff;color:#111;border-radius:7px;text-decoration:none;
+  font-size:16px;font-weight:500;
+}
+.welcome-btn:active{background:#ddd}
+
+/* 统一底部导航栏：所有页面共用同一套图标/位置/文字，仅选中态不同；盖住各底图里画死的旧导航 */
+.navbar{position:absolute;left:0;top:91.54%;width:100%;height:8.46%;object-fit:fill;display:block;z-index:2;pointer-events:none}
+
+/* 透明热区：视觉交还背景图，仅承载点击；百分比相对 .shot 内容区 */
+.hot{position:absolute;display:block;cursor:pointer;background:transparent;border:none;text-decoration:none;outline:none;-webkit-tap-highlight-color:transparent;touch-action:pan-x;z-index:3}
+
+/* Toast 反馈 */
+.toast{
+  position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%) translateY(10px);
+  background:rgba(40,40,40,.96);color:#fff;font-size:14px;padding:11px 20px;
+  border-radius:9px;opacity:0;pointer-events:none;transition:.25s;z-index:999;
+  white-space:nowrap;border:1px solid #444;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ===== 个人资料编辑弹窗 ===== */
+.pf-mask{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:5vw}
+.pf-box{width:100%;max-width:420px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.25);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.pf-head{position:relative;text-align:center;font-size:17px;font-weight:600;color:#111;padding:15px 0;border-bottom:1px solid #eee}
+.pf-close{position:absolute;right:16px;top:12px;font-size:24px;line-height:1;color:#888;font-weight:400}
+.pf-body{padding:6px 16px;max-height:64vh;overflow:auto}
+.pf-avatar-row,.pf-row{display:flex;align-items:center;min-height:48px;border-bottom:1px solid #f2f2f2;font-size:15px;color:#333}
+.pf-avatar-row>span:first-child,.pf-row>span:first-child{width:96px;flex:0 0 96px;color:#555}
+.pf-row input{flex:1;border:none;outline:none;text-align:right;font-size:15px;color:#111;background:transparent;padding:8px 0}
+.pf-avatar{width:44px;height:44px;border-radius:50%;background-size:cover;background-position:center;background-color:#e6e6e6;display:inline-block}
+/* 头像选择：透明 file input 铺满整行作为真实点击目标（iOS 主屏 Web App 下 display:none + JS click 打不开相册） */
+.pf-avatar-row{position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.pf-file{position:absolute;top:0;left:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;font-size:0;cursor:pointer;z-index:3;-webkit-appearance:none;appearance:none}
+.pf-foot{display:flex;border-top:1px solid #eee}
+.pf-foot button{flex:1;border:none;background:#fff;font-size:16px;padding:14px 0;color:#333}
+.pf-foot .pf-save{color:#c9a063;font-weight:600;border-left:1px solid #eee}
+
+/* 页面上的动态资料文字（覆盖在擦除后的干净底图上） */
+[data-pf]{position:absolute;z-index:2}
+.pf-name{left:27.15%;top:13.72%;font-size:4.2vw;font-weight:600;color:#060606;line-height:1}
+.pf-num{top:23.96%;font-size:3.75vw;font-weight:500;color:#050505;line-height:1;transform:translateX(-50%)}
+.pf-num.post{left:14.51%}.pf-num.fav{left:38.06%}.pf-num.follow{left:61.74%}.pf-num.fans{left:85.28%}
+.pf-vin{left:38.26%;top:36.55%;font-size:3.1vw;font-weight:400;color:#989899;line-height:1;letter-spacing:0;white-space:nowrap}
+.pf-range{left:9.3%;top:62.4%;font-size:6.6vw;font-weight:300;color:#1f2020;line-height:1;letter-spacing:.15vw;white-space:nowrap}
+.pf-unit{position:static;font-size:2.8vw;font-weight:400;color:#2a2b2b;margin-left:.5vw;letter-spacing:0;vertical-align:baseline}
+.pf-avatar-btn{position:absolute;left:5.0%;top:12.847%;width:18.75%;height:8.523%;border-radius:50%;z-index:4;cursor:pointer;background-size:cover;background-position:center;background-image:url(assets/avatar_default.png?v=202612151846)}
+/* 车辆页也可点击头像区进入编辑，用一个隐性按钮浮层放在车型区 */
+.pf-edit-trigger{position:absolute;z-index:4}
+
+/* 车辆页油量进度条：底图的灰色渐变条默认是画满的，这里按油量%把右侧未填充段盖成浅色轨道 */
+/* 车辆页油量进度条：底图的灰色渐变条默认是画满的，这里按油量%把右侧未填充段盖成浅色轨道。
+   底图卡片右缘外侧残留一条浅灰竖边（原图约 95.0%~95.8% 处），iOS 拉伸后像卡片右边多出一条线：
+   用 ::after 以页面白底盖掉；轨道 i 自带圆角（容器不能再 overflow:hidden 裁剪，否则白补丁会被裁掉） */
+/* 油量条：底图是整条左浅右深渐变（满油），按油量%从右侧盖浅灰未填充段。
+   外层按卡片圆角裁切；内层 i 不再单独带圆角/内阴影（旧版是白色圆角药丸，和填充段叠出明显的圆弧边界），
+   未填充段为平铺浅灰 #eaeaec 并在左缘留 1px 交界线，右侧放油泵图标 */
+.pf-fuelbar{position:absolute;left:5.139%;top:59.943%;width:89.722%;height:9.533%;z-index:1;pointer-events:none;overflow:hidden;border-radius:3.26vw}
+.pf-fuelbar i{position:absolute;top:0;right:0;bottom:0;left:50%;background:linear-gradient(180deg,#ebebed 0%,#eaeaec 55%,#e9e9eb 100%);box-shadow:inset 1px 0 0 rgba(96,99,103,.6);transition:left .28s cubic-bezier(.2,.7,.3,1)}
+.pf-pump{position:absolute;right:5.1vw;top:50%;width:4vw;height:5vw;transform:translateY(-50%);color:#4d4f52;pointer-events:none}
+
+/* ===== 桌面小组件页：数值覆盖(1:1 对齐 widget_bg) ===== */
+.wg-val{position:absolute;z-index:2;font-weight:700;color:#111;line-height:1;white-space:nowrap;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wg-fuel{left:78.2%;top:48.9%;font-size:5.2vw}
+.wg-range{left:78.2%;top:52.3%;font-size:5.2vw}
+.wg-mile{left:74.5%;top:55.6%;font-size:5.2vw}
+.wg-unit{font-size:3.2vw;font-weight:600;color:#9a9a9a;margin-left:.5vw}
+
+/* ===== 登录页（1:1 参考图 1280×2816） ===== */
+.lg-back{position:absolute;left:4.4%;top:5.7%;width:3.4vw;height:5.6vw;display:flex;align-items:center;justify-content:center;background:none;border:none;padding:0;cursor:pointer;z-index:5}
+.lg-back svg{width:1.85vw;height:4.15vw;display:block}
+.lg-back:active{opacity:.6}
+.lg-title{position:absolute;left:5.156%;top:11.62%;z-index:4;font-size:6.6vw;line-height:1;font-weight:700;color:#fff;letter-spacing:.04vw;white-space:nowrap}
+.lg-sub{position:absolute;left:5.078%;top:15.8%;z-index:4;font-size:3.55vw;line-height:1.2;font-weight:400;color:rgba(255,255,255,.72);letter-spacing:.02vw;white-space:nowrap}
+.lg-field{position:absolute;left:4.844%;top:30.7%;width:90.31%;height:4.26%;z-index:5}
+.lg-input{width:100%;height:100%;background:transparent;border:none;outline:none;padding:0;font-size:4.0vw;color:#fff;caret-color:#fff;font-family:inherit;letter-spacing:.02vw}
+.lg-input::placeholder{color:#9a9a9c;opacity:1}
+.lg-line{position:absolute;left:0;bottom:0;width:100%;height:2px;background:rgba(255,255,255,.78);transition:background .2s,height .2s}
+.lg-line.focus{background:#fff;height:3px}
+.lg-getcode{position:absolute;left:4.844%;top:38.78%;width:90.31%;height:5.256%;z-index:5;border:none;border-radius:1.3vw;background:rgba(157,158,162,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#f0f0f0;font-size:3.52vw;letter-spacing:.22vw;font-family:inherit;cursor:pointer;transition:background .2s,color .2s,transform .1s}
+.lg-getcode.ready{background:rgba(255,255,255,.94);color:#111;font-weight:500}
+.lg-getcode:active{transform:scale(.995)}
+.lg-tip{position:absolute;left:5.156%;top:35.75%;z-index:6;font-size:3.0vw;line-height:1.25;color:#ff9a91;text-shadow:0 1px 6px rgba(0,0,0,.55);opacity:0;pointer-events:none;white-space:nowrap}
+.lg-tip.show{opacity:1}
+.lg-agree{position:absolute;left:5.47%;width:89.1%;z-index:5;display:flex;align-items:flex-start;gap:2.66vw;cursor:pointer;-webkit-user-select:none;user-select:none}
+.lg-agree1{top:87.96%}
+.lg-agree2{top:92.83%}
+.lg-agree input{position:absolute;opacity:0;width:0;height:0;pointer-events:none}
+.lg-box{flex:none;width:4.53vw;height:4.53vw;border-radius:.95vw;background:#fff;position:relative;margin-top:.15vw;transition:background .15s,border-color .15s}
+.lg-box::after{content:"";position:absolute;left:50%;top:47%;width:1.05vw;height:2.05vw;border-right:.42vw solid #111;border-bottom:.42vw solid #111;transform:translate(-50%,-50%) rotate(42deg);margin-top:-.3vw}
+.lg-agree input:not(:checked)+.lg-box{background:transparent;border:.28vw solid rgba(255,255,255,.85)}
+.lg-agree input:not(:checked)+.lg-box::after{display:none}
+.lg-txt{font-size:2.66vw;line-height:1.5;color:#fff;letter-spacing:.02vw;flex:1}
+.lg-txt a{color:#fff;text-decoration:underline;text-underline-offset:.24vw}
+
+/* ===== 激活弹窗 ===== */
+.act-mask{position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.58);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .22s}
+.act-mask.open{opacity:1;pointer-events:auto}
+.act-sheet{width:100%;max-width:480px;margin:0 4vw calc(6vw + env(safe-area-inset-bottom,0px));background:#1c1c1e;color:#fff;border-radius:5vw;padding:6vw 5.5vw 4.5vw;box-shadow:0 18px 50px rgba(0,0,0,.55);transform:translateY(5vw);transition:transform .25s cubic-bezier(.2,.8,.2,1);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.act-mask.open .act-sheet{transform:translateY(0)}
+.act-title{font-size:4.7vw;font-weight:700;text-align:center;letter-spacing:.05vw}
+.act-sub{font-size:3.3vw;color:rgba(255,255,255,.6);text-align:center;margin-top:2vw}
+.act-field{margin-top:5vw;border-bottom:1px solid rgba(255,255,255,.25);display:flex;align-items:center}
+.act-input{flex:1;background:transparent;border:none;outline:none;color:#fff;font-size:4.5vw;letter-spacing:.22vw;padding:2.6vw 0;font-family:inherit;min-width:0}
+.act-input::placeholder{color:rgba(255,255,255,.35);letter-spacing:.05vw;font-size:4.1vw}
+.act-err{min-height:5.2vw;margin-top:2.2vw;font-size:3.25vw;line-height:1.35;color:#ff7b72}
+.act-btns{display:flex;gap:3vw;margin-top:1.6vw}
+.act-btns button{flex:1;height:11.2vw;max-height:56px;border:none;border-radius:2.6vw;font-size:4.05vw;font-family:inherit;cursor:pointer;transition:background .2s,color .2s}
+.act-cancel{background:rgba(255,255,255,.1);color:#fff}
+.act-cancel:active{background:rgba(255,255,255,.18)}
+.act-ok{background:rgba(255,255,255,.22);color:rgba(255,255,255,.55);font-weight:600}
+.act-ok.ready{background:#fff;color:#111}
+.act-ok.ready:active{background:#e6e6e6}
+
+/* 发现/精选指示点：还原原设计稿（圆点+白色胶囊），替代旧素材中画死的双层点 */
+.banner-dots.dots-orig{gap:2.1vw;height:auto}
+.banner-dots.dots-orig i{width:1.08vw;height:1.08vw;border-radius:50%;background:rgba(255,255,255,.4)}
+.banner-dots.dots-orig i.on{width:4.86vw;background:#fff;border-radius:1vw}
+
+/* ===== 车辆页：真实高德地图卡片 ===== */
+.car-map{position:absolute;left:5.07%;top:70.8%;width:89.93%;height:19.1%;z-index:1;border-radius:2.75vw;overflow:hidden;background:#e8ecef}
+.car-map .amap-container{border-radius:2.75vw}
+.car-map .amap-layers{filter:saturate(.12) brightness(1.1) contrast(.98)}
+.car-map .amap-logo{left:.2vw!important;bottom:1.5vw!important;height:auto!important;transform:none!important}
+.car-map .amap-logo img{width:19.9vw!important;height:auto!important;display:block}
+.car-map .amap-copyright{display:block!important;left:auto!important;right:2.6vw!important;bottom:-.45vw!important;height:auto!important;padding:0!important;background:transparent!important;font-size:2vw!important;line-height:1.15!important;color:#8f9094!important;letter-spacing:0!important;transform:scale(.9);transform-origin:right bottom;white-space:nowrap;pointer-events:none}
+.car-loc-title{position:absolute;left:9.55%;top:72.85%;z-index:4;font-size:4.62vw;line-height:1;font-weight:700;color:#0a0a0a;letter-spacing:.02vw;white-space:nowrap;pointer-events:none;text-shadow:0 0 1.4vw rgba(255,255,255,.96),0 0 .5vw rgba(255,255,255,.92),0 0 .1vw rgba(255,255,255,.9)}
+.car-loc-sub{position:absolute;left:9.55%;top:75.45%;z-index:4;max-width:31vw;font-size:3.25vw;line-height:1.4;font-weight:400;color:#636466;letter-spacing:.02vw;white-space:normal;overflow-wrap:break-word;word-break:break-all;pointer-events:none;text-shadow:0 0 .7vw rgba(255,255,255,.85)}
+/* 卡片内车辆定位标记：俯视车图 */
+.carpin{width:6.05vw;height:14.2vw;display:flex;align-items:center;justify-content:center;pointer-events:none;transform:rotate(16deg);filter:drop-shadow(0 .5vw 1.1vw rgba(0,0,0,.38))}
+.carpin img{width:100%;height:100%;object-fit:contain;display:block}
+.car-loc-btn{position:absolute;z-index:5;border:none;padding:0;width:11.9%;height:5.7%;border-radius:1.85vw;background:rgba(219,222,224,.94);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 .4vw 1.4vw rgba(0,0,0,.08);transition:transform .12s,background .2s;-webkit-tap-highlight-color:transparent}
+.car-loc-btn:active{transform:scale(.96);background:rgba(206,210,213,.98)}
+.car-loc-btn svg{width:5.3vw;height:5.3vw;display:block}
+.car-loc-btn.charge{left:78.9%;top:73.75%}
+.car-loc-btn.search{left:78.85%;top:81.42%}
+/* 高德加载失败：回退为底图里画好的静态地图卡片 */
+.shot.map-fallback .car-map,
+.shot.map-fallback .car-loc-title,
+.shot.map-fallback .car-loc-sub,
+.shot.map-fallback .car-loc-btn{display:none}
+
+/* ===== 车辆位置选择弹窗 ===== */
+.loc-mask{position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .22s}
+.loc-mask.open{opacity:1;pointer-events:auto}
+.loc-sheet{position:relative;width:100%;max-width:min(480px,100vw);min-width:0;height:88vh;height:88dvh;background:#fff;border-radius:20px 20px 0 0;display:flex;flex-direction:column;overflow:hidden;transform:translateY(40px);transition:transform .28s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 40px rgba(0,0,0,.3);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.loc-mask.open .loc-sheet{transform:translateY(0)}
+.loc-head{position:relative;flex:none;height:54px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;color:#111;letter-spacing:.3px}
+.loc-close{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;background:#f2f2f4;border-radius:50%;font-size:22px;line-height:1;color:#666;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 2px;font-family:inherit}
+.loc-close:active{background:#e6e6e9}
+.loc-search{position:relative;flex:none;margin:0 16px 12px;height:44px;background:#f4f5f7;border-radius:12px;display:flex;align-items:center;padding:0 12px;gap:8px}
+.loc-search svg{width:18px;height:18px;flex:none;display:block}
+.loc-search input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:15px;color:#111;font-family:inherit;height:100%;-webkit-appearance:none;appearance:none}
+.loc-search input::-webkit-search-cancel-button{display:none}
+.loc-search input::placeholder{color:#a0a0a5}
+.loc-clear{flex:none;width:24px;height:24px;border:none;background:transparent;color:#999;font-size:18px;line-height:1;cursor:pointer;display:none;padding:0;font-family:inherit}
+.loc-clear.on{display:block}
+.loc-res{position:absolute;left:0;right:0;top:110px;bottom:0;background:#fff;z-index:20;overflow-y:auto;-webkit-overflow-scrolling:touch;display:none;padding:0 16px 24px;border-top:1px solid #f0f0f2}
+.loc-res.on{display:block}
+.loc-item{padding:13px 2px;border-bottom:1px solid #f2f2f3;cursor:pointer}
+.loc-item:active{background:#f7f7f8}
+.li-name{font-size:15px;color:#111;font-weight:500;line-height:1.3;word-break:break-all}
+.li-sub{font-size:12.5px;color:#8e8e93;margin-top:3px;line-height:1.35;word-break:break-all}
+.loc-empty{padding:26px 0;text-align:center;color:#999;font-size:13.5px}
+.loc-mapwrap{position:relative;flex:1;min-height:180px;background:#eef0f2;overflow:hidden}
+.loc-map{position:absolute;inset:0}
+.loc-pin{position:absolute;left:50%;top:50%;width:42px;height:52px;transform:translate(-50%,-100%);margin-top:-1px;pointer-events:none;z-index:5}
+.loc-pin svg{width:100%;height:100%;display:block}
+.loc-me{position:absolute;right:12px;bottom:26px;width:40px;height:40px;border-radius:50%;background:#fff;border:none;box-shadow:0 2px 10px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:6;padding:0}
+.loc-me svg{width:22px;height:22px;display:block}
+.loc-me:active{background:#f0f0f2}
+.loc-me.busy{opacity:.55}
+.loc-foot{flex:none;display:flex;align-items:center;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid #f0f0f1;background:#fff}
+.loc-cur{flex:1;min-width:0}
+.loc-name{font-size:15.5px;font-weight:600;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.loc-addr{font-size:12.5px;color:#8e8e93;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:16px}
+.loc-save{flex:none;height:44px;padding:0 26px;border:none;border-radius:22px;background:#111;color:#fff;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;transition:opacity .2s,transform .1s}
+.loc-save:active{transform:scale(.97)}
+.loc-save[disabled]{opacity:.35;cursor:default}
+
+
+/* ===== 车辆页：车辆数据时间（点击刷新为当前时间） ===== */
+.car-time{position:absolute;left:5.347%;top:7.30%;z-index:4;font-size:2.9vw;line-height:1;font-weight:600;color:#4a4a4f;letter-spacing:.01vw;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.car-time::after{content:"";position:absolute;inset:-2.4vw -3.4vw}
+.car-time .ct-hm{display:inline-block}
+.car-time:active{opacity:.6}
+.car-time.ct-flash .ct-hm{animation:ctFlash .42s ease}
+@keyframes ctFlash{0%{opacity:.2;transform:scale(.92)}60%{transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
+
+/* ===== iOS WebClip 顶部留白贴合系统状态栏（仅 WebClip 命中，APK/桌面 1:1 不变） ===== */
+html.ios-lb .screen{height:calc(100dvh + var(--ios-top,0px));top:calc(-1 * var(--ios-top,0px))}
+
+
+/* 顶栏矢量图标：覆盖底图被涂白的旧栅格图标，任意分辨率清晰 */
+.top-ic{position:absolute;z-index:2;color:#000;pointer-events:none;line-height:0}
+.top-ic svg{display:block;width:100%;height:100%;overflow:visible;shape-rendering:geometricPrecision;-webkit-font-smoothing:antialiased}
+
+/* 服务页顶部标题：底图已涂白，HTML 叠加清晰文字（避免底图缩放发虚） */
+.svc-title{position:absolute;left:0;top:6.15%;width:100%;text-align:center;z-index:5;
+  font-size:3.6vw;font-weight:700;color:#111;letter-spacing:.5vw;pointer-events:none;
+  -webkit-font-smoothing:antialiased}
+
+/* iOS WebClip 深色页状态栏：深绿 banner 延伸至状态栏区域，消除黑边（仅 WebClip 命中） */
+.ios-sb-band{display:none}
+/* 状态栏区域延伸带：内部放一份与主轮播同步的 .banner（由 app.js 的统一时钟驱动），
+   轮播切换时顶部跟着一起滑，不再停留首帧静态图导致顶部撕裂/错位 */
+html.ios-lb .ios-sb-band{
+  display:block;position:fixed;left:0;top:0;width:100%;height:var(--ios-top,53px);
+  overflow:hidden;background-color:rgb(64,71,42);z-index:2147483647;pointer-events:none
+}
+html.ios-lb .ios-sb-band .banner{position:absolute;left:0;top:0;width:100%;
+  height:calc((100dvh + var(--ios-top,0px)) * 0.6011);background:transparent}
+/* 精选页 banner 顶部含搜索框与「精选/分类」tab（位于图片约 53~80pt 处，正好落在状态栏带下沿被遮住）：
+   主轮播整体下移 --ios-top 并裁掉底部同高度（图片底部为纯背景，无内容），
+   配合状态栏带显示同一张图的前 53pt，整图视觉从状态栏下沿开始，tab 完整显示且随轮播同步滑动 */
+html.ios-lb body.pg-featured .shot>.banner{top:var(--ios-top,53px) !important;clip-path:inset(0 0 var(--ios-top,53px) 0)}
+
+
+/* ===== iOS 主屏 Web App（iOS 26/27）顶部“滚动边缘”渐隐/模糊带（仅 mine/car/service，body.pg-clear） =====
+   本机真机（iPhone 独立模式）：视口被状态栏压到栏下约 53px（env(safe-area-inset-top)=0，--ios-top=53），
+   由 JS 的 ios-lb 把 .screen 贴回整屏 0..852；系统在视口顶部约 30pt 内叠加渐隐/模糊，实测约 76~80pt 以下恢复清晰。
+   原实现把整页下移 18px（顶栏 85pt）——底部与发现/精选不齐、整体偏低不像 App。
+   现在：页面 1:1 恢复（头像 109 / 车辆标题 88.8 / 底栏 780~852 与发现/精选一致），
+   只把三处顶部叠层（我的顶栏图标 / 车辆数据时间 / 保时捷服务标题）定位到
+   max(env, --ios-top) + 24px → 本机屏内 53+24 = 77pt（字形顶 ~75.5pt），刚好越过清晰线，又尽量贴近状态栏；
+   不同机型按 env(safe-area-inset-top)/--ios-top 自动跟随。只作用于 iOS 独立模式；浏览器 / 安卓 APK 1:1 不变。 */
+html.ios-std body.pg-clear .svc-title{top:calc(max(env(safe-area-inset-top,0px), var(--ios-top,0px)) + 24px)}
+html.ios-std body.pg-clear .car-time{top:calc(max(env(safe-area-inset-top,0px), var(--ios-top,0px)) + 24px)}
+html.ios-std body.pg-clear .top-ic{top:calc(max(env(safe-area-inset-top,0px), var(--ios-top,0px)) + 24px) !important}

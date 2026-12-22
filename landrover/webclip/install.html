@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080a">
+<title>把路虎装到桌面</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: #07080a; color: #eef1f5;
+    font-family: -apple-system, "PingFang SC", "Noto Sans SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  body { min-height: 100vh;
+    background:
+      radial-gradient(1200px 520px at 50% -12%, rgba(70,90,120,.34), transparent 62%),
+      radial-gradient(700px 420px at 88% 108%, rgba(40,52,70,.30), transparent 60%),
+      #07080a; }
+  .wrap { max-width: 440px; margin: 0 auto;
+    padding: calc(38px + env(safe-area-inset-top)) 22px calc(42px + env(safe-area-inset-bottom)); }
+
+  .hero { display: flex; align-items: center; gap: 15px; }
+  .hero img { width: 66px; height: 66px; border-radius: 15px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.07); }
+  .hero h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: .3px; }
+  .hero p { margin: 5px 0 0; font-size: 12.5px; color: #8e97a4; letter-spacing: .2px; }
+
+  .btn { display: block; margin: 26px 0 12px; padding: 18px 20px; border-radius: 15px;
+    background: #fff; color: #0b0d11; text-align: center; text-decoration: none;
+    font-size: 16.5px; font-weight: 650; letter-spacing: .3px;
+    box-shadow: 0 12px 30px rgba(255,255,255,.10); }
+  .btn:active { transform: scale(.985); opacity: .9; }
+
+  .hint { text-align: center; font-size: 12px; color: #7d8795; line-height: 1.75; }
+
+  h2 { font-size: 12.5px; font-weight: 620; color: #97a2b1; letter-spacing: 1px;
+    margin: 34px 0 14px; }
+  ol { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+  ol li { counter-increment: s; position: relative; padding: 0 0 18px 38px;
+    font-size: 14.5px; line-height: 1.7; color: #dfe5ee; }
+  ol li::before { content: counter(s); position: absolute; left: 0; top: 1px;
+    width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.10);
+    color: #cfd7e2; font-size: 12.5px; font-weight: 650; text-align: center; line-height: 24px; }
+  ol li b { color: #fff; font-weight: 620; }
+  ol li span { display: block; margin-top: 3px; font-size: 13px; color: #8d97a4; line-height: 1.65; }
+
+  .card { margin-top: 12px; padding: 16px 17px; border-radius: 14px;
+    background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.075); }
+  .card h3 { margin: 0 0 8px; font-size: 13.5px; font-weight: 620; color: #cfd7e2; }
+  .card p { margin: 0; font-size: 13px; line-height: 1.72; color: #98a2b0; }
+  .card p + p { margin-top: 8px; }
+  .card b { color: #dbe3ee; }
+  .card ul { margin: 0; padding-left: 17px; }
+  .card li { margin: 4px 0; font-size: 13px; line-height: 1.7; color: #98a2b0; }
+
+  .warn { display: none; margin-top: 22px; padding: 14px 16px; border-radius: 13px;
+    background: rgba(255,143,64,.09); border: 1px solid rgba(255,143,64,.26);
+    font-size: 13px; line-height: 1.7; color: #ffb277; }
+  .warn b { color: #ffcf9e; }
+
+  .foot { margin-top: 30px; text-align: center; font-size: 11.5px; color: #5d6673; line-height: 1.8; }
+
+  .wx { display: none; position: fixed; inset: 0; z-index: 99; padding: 24px;
+    background: rgba(7,8,10,.95); -webkit-backdrop-filter: blur(6px); }
+  .wx.on { display: flex; align-items: flex-end; justify-content: center; }
+  .wx div { max-width: 380px; padding: 22px 20px; border-radius: 16px;
+    background: #14171c; border: 1px solid rgba(255,255,255,.1); font-size: 14px; line-height: 1.75; color: #dfe5ee; }
+  .wx b { color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <img src="icon-256.png" alt="" draggable="false" />
+    <div>
+      <h1>把路虎装到桌面</h1>
+      <p>全屏图标 · 免签名 · 不过期</p>
+    </div>
+  </div>
+
+  <a class="btn" id="dl" href="benz.mobileconfig">下载配置描述文件</a>
+  <p class="hint" id="hint">iOS 15 及以上 · 约 57 KB · 随时可移除</p>
+
+  <h2>三步装上</h2>
+  <ol>
+    <li><b>点上面的按钮</b>
+      <span>Safari 弹「此网站正尝试下载一个配置描述文件」，点<b>允许</b>。</span></li>
+    <li><b>设置 → 通用 → VPN与设备管理</b>
+      <span>点「已下载的描述文件」里那条 → 右上角<b>安装</b> → 输入锁屏密码 → 再点一次安装。</span></li>
+    <li><b>回到桌面</b>
+      <span>图标已在主屏上，点开即用：全屏、没有地址栏。</span></li>
+  </ol>
+
+  <div class="card">
+    <h3>第一次点开要输一次激活码</h3>
+    <p>iOS 把桌面图标当作独立存储，与 Safari 互不共享，所以首次打开要再激活一次；之后会记住。</p>
+    <p>如果拿到的是<b>带激活码的专属版本</b>，点开图标会自己激活，不用手输。</p>
+  </div>
+
+  <div class="card">
+    <h3>它和 App 的差别</h3>
+    <ul>
+      <li>没有桌面小组件（组件只有原生 App 能提供）</li>
+      <li>需要联网，首次打开要加载界面素材与字体</li>
+      <li>不需要证书、不会掉签、不会过期</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>更新与移除</h3>
+    <ul>
+      <li>更新：网页改完，点开图标就是新版，不用重装</li>
+      <li>移除：设置 → 通用 → VPN与设备管理 → 该描述文件 → 移除描述文件，桌面图标随之消失</li>
+    </ul>
+  </div>
+
+  <div class="warn" id="wxwarn">
+    <b>请用 Safari 打开：</b>微信里点下载会被拦截，且装不上。点右上角「···」→ 在 Safari 中打开。
+  </div>
+
+  <p class="foot">描述文件来自本站域名，只含一个网页地址和图标<br />没有其它权限，不会读取你的信息</p>
+</div>
+
+<div class="wx" id="wx">
+  <div>
+    <b>请用 Safari 打开本页</b><br />
+    点右上角「···」→「在 Safari 中打开」，再点下载按钮。
+  </div>
+</div>
+
+<script>
+(function () {
+  var ua = navigator.userAgent || '';
+  var inApp = /MicroMessenger|QQ\/|Weibo|AlipayClient|DingTalk/i.test(ua);
+  if (inApp) {
+    document.getElementById('wx').classList.add('on');
+    document.getElementById('wxwarn').style.display = 'block';
+  }
+
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isSafari = isIOS && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|MicroMessenger|QQ\//.test(ua);
+  if (!inApp && !isSafari) {
+    var w = document.getElementById('wxwarn');
+    w.style.display = 'block';
+    w.innerHTML = '<b>这不是 iPhone Safari：</b>描述文件只能在 iPhone 的 Safari 里安装。把这个网址发到手机上打开即可。';
+  }
+
+  var standalone = window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  if (standalone) {
+    document.getElementById('hint').textContent = '已经装到桌面了，直接用即可';
+  }
+
+  document.getElementById('dl').addEventListener('click', function () {
+    document.getElementById('hint').textContent = '已开始下载，去「设置 → 通用 → VPN与设备管理」点安装';
+  });
+})();
+</script>
+</body>
+</html>

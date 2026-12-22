@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>车辆小组件 · 卫士</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+    #stage { position: absolute; left: 50%; top: 50%; width: 480px; height: 1056px; transform-origin: center center; background: #000; }
+
+    /* 桌面小组件卡片：横向圆角卡片，1:1 还原参考图，居中 */
+    .widget {
+      position: absolute; left: 50%; top: 50%;
+      width: 448px; height: 209px;           /* 480×224 等比缩到 448 宽 */
+      transform: translate(-50%, -50%);
+      background: url(assets/widget_bg_defender.jpg?v=202612211712) center center / 100% 100% no-repeat;
+      border-radius: 22px;
+      overflow: hidden;
+      z-index: 2;
+    }
+    .widget .hit { position: absolute; inset: 0; z-index: 3; cursor: pointer; }
+    .widget .hit:active { background: rgba(255,255,255,.06); }
+
+    .hint { position: absolute; left: 0; right: 0; top: calc(50% + 132px); text-align: center;
+      color: #8b8f96; font-size: 15px; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; z-index: 2; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div class="widget">
+      <a class="hit" href="index.html" aria-label="打开车辆页"></a>
+    </div>
+    <div class="hint">点击卡片进入车辆页</div>
+  </div>
+  <script>
+    (function () {
+      var stage = document.getElementById('stage');
+      function fit() {
+        var s = Math.min(window.innerWidth / 480, window.innerHeight / 1056);
+        stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+      }
+      fit();
+      window.addEventListener('resize', fit);
+      window.addEventListener('orientationchange', fit);
+    })();
+  </script>
+</body>
+</html>

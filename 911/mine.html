@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>
+/* iOS 主屏 Web App（WebClip/独立模式）：
+   1) ios-std：标记独立模式，供 CSS 处理顶部系统“滚动边缘”模糊带（pg-clear 页）；
+   2) ios-lb：本机实测独立模式视口被状态栏压到栏下（screen.height - innerHeight ≈ 53），
+      用 --ios-top 记下该高度，把 .screen 还原到整屏 852 基准（底栏/底部手势条留白与发现/精选对齐）。
+   普通浏览器 / 安卓 APK 不命中，1:1 不变。 */
+(function(){try{
+  var ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  var std=ios&&((navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
+  var ih=window.innerHeight||0,sh=(window.screen&&window.screen.height)||0,crop=sh-ih;
+  if(std)document.documentElement.classList.add('ios-std');
+  if(std&&window.innerWidth<600&&crop>=24&&crop<=150){
+    var r=document.documentElement;
+    r.classList.add('ios-lb');
+    r.style.setProperty('--ios-top',crop+'px');
+  }
+}catch(e){}})();
+</script>
+<title>我的 · 保时捷</title>
+<link rel="stylesheet" href="style.css?v=202612192345">
+</head>
+<body class="t-light pg-clear">
+<div class="screen">
+<div class="top-gap"></div>
+<div class="shot">
+  <img src="assets/pg_mine2_edit_v4.jpg?v=202612190030" class="shot-img" alt="我的">
+  <div class="top-ic" style="left:6.21%;top:6.31%;width:4.04%;height:2.69%"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="3.2" r="1.7"/><path d="M12 5.6C7.6 5.6 5.6 9 5.6 13.8c0 3.5-1.6 5.2-1.6 5.2h16s-1.6-1.7-1.6-5.2c0-4.8-2-8.2-6.4-8.2Z"/><path d="M9.6 21a2.5 2.5 0 0 0 4.8 0"/></svg></div>
+  <div class="top-ic" style="left:70.52%;top:6.45%;width:5.21%;height:2.47%"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4.5A1.5 1.5 0 0 1 4.5 3H8"/><path d="M16 3h3.5A1.5 1.5 0 0 1 21 4.5V8"/><path d="M21 16v3.5a1.5 1.5 0 0 1-1.5 1.5H16"/><path d="M8 21H4.5A1.5 1.5 0 0 1 3 19.5V16"/><rect x="6.6" y="6.6" width="4.4" height="4.4" rx="0.5"/><rect x="13" y="6.6" width="4.4" height="4.4" rx="0.5"/><rect x="6.6" y="13" width="4.4" height="4.4" rx="0.5"/><rect x="13" y="13" width="4.4" height="4.4" rx="0.5" fill="currentColor"/></svg></div>
+  <div class="top-ic" style="left:79.67%;top:6.38%;width:5.52%;height:2.62%"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="2" y="12.8" width="4.6" height="7.4" rx="2.3"/><rect x="17.4" y="12.8" width="4.6" height="7.4" rx="2.3"/><path d="M20 18.5v1a3.5 3.5 0 0 1-3.5 3.5H15"/></svg></div>
+  <div class="top-ic" style="left:89.21%;top:6.45%;width:4.98%;height:2.47%"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></div>
+  <!-- 动态资料：点击头像可编辑 -->
+  <div class="pf-avatar-btn" data-pf="avatar" data-open-profile role="button" aria-label="点击编辑资料" title="点击编辑资料" onclick="void 0;"></div>
+  <div class="pf-name" data-pf="name">保时捷用户HK2ww8</div>
+  <div class="pf-num post" data-pf="post">0</div>
+  <div class="pf-num fav" data-pf="fav">0</div>
+  <div class="pf-num follow" data-pf="follow">0</div>
+  <div class="pf-num fans" data-pf="fans">0</div>
+  <!-- 车辆卡片：车型名/原图保留，VIN 动态叠加 -->
+  <div class="pf-vin" data-pf="vin">VIN: WP0A*********5648</div>
+  <!-- 会员横幅轮播：固定底图，只切换 banner 图 -->
+  <div class="banner" style="left:5.08%;width:89.84%;top:76.36%;height:7.19%" data-banner="0" data-dots="mine-dots">
+    <img class="bimg on" src="assets/banner/mine-00_v2.jpg?v=202612152110" alt="">
+    <img class="bimg" src="assets/banner/mine-01_v2.jpg?v=202612152110" alt="">
+    <img class="bimg" src="assets/banner/mine-02_v2.jpg?v=202612152110" alt="">
+  </div>
+  <div class="banner-dots light" id="mine-dots" style="top:84.91%"><i class="on"></i><i></i><i></i></div>
+  <!-- 顶部：通知 / 扫描 / 客服 / 设置 -->
+  <a class="hot" style="left:2%;top:6.63%;width:14%;height:5.66%" href="javascript:void(0)" data-toast="消息通知"></a>
+  <a class="hot" style="left:68%;top:6.63%;width:11%;height:5.66%" href="javascript:void(0)" data-toast="扫描"></a>
+  <a class="hot" style="left:79%;top:6.63%;width:11%;height:5.66%" href="javascript:void(0)" data-toast="客服"></a>
+  <a class="hot" style="left:90%;top:6.63%;width:10%;height:5.66%" href="javascript:void(0)" data-toast="设置"></a>
+  <!-- 用户信息 -->
+  <a class="hot" style="left:30%;top:13.2%;width:64%;height:13%" href="javascript:void(0)" data-open-profile></a>
+  <!-- 车主俱乐部 -->
+  <a class="hot" style="left:24%;top:20.3%;width:27%;height:3.78%" href="javascript:void(0)" data-toast="车主俱乐部"></a>
+  <!-- 统计：发布/收藏/关注/粉丝 -->
+  <a class="hot" style="left:3%;top:26.44%;width:22%;height:6.61%" href="javascript:void(0)" data-toast="发布 0"></a>
+  <a class="hot" style="left:28%;top:26.44%;width:22%;height:6.61%" href="javascript:void(0)" data-toast="收藏 0"></a>
+  <a class="hot" style="left:53%;top:26.44%;width:22%;height:6.61%" href="javascript:void(0)" data-toast="关注 0"></a>
+  <a class="hot" style="left:78%;top:26.44%;width:22%;height:6.61%" href="javascript:void(0)" data-toast="粉丝 0"></a>
+  <!-- 车辆卡片 -->
+  <a class="hot" style="left:5.14%;top:30.93%;width:89.72%;height:9.91%;border-radius:4vw" href="car.html"></a>
+  <!-- 功能网格 第一行 -->
+  <a class="hot" style="left:3%;top:43.91%;width:22%;height:7.55%" href="javascript:void(0)" data-toast="我的订单"></a>
+  <a class="hot" style="left:28%;top:43.91%;width:22%;height:7.55%" href="javascript:void(0)" data-toast="我的预约"></a>
+  <a class="hot" style="left:53%;top:43.91%;width:22%;height:7.55%" href="javascript:void(0)" data-toast="我的权益"></a>
+  <a class="hot" style="left:78%;top:43.91%;width:22%;height:7.55%" href="javascript:void(0)" data-toast="我的卡券"></a>
+  <!-- 第二行 -->
+  <a class="hot" style="left:3%;top:52.4%;width:22%;height:7.55%" href="javascript:void(0)" data-toast="我的活动"></a>
+  <a class="hot" style="left:28%;top:52.4%;width:22%;height:7.55%" href="javascript:void(0)" data-toast="定制保时捷"></a>
+  <a class="hot" style="left:53%;top:52.4%;width:22%;height:7.55%" href="javascript:void(0)" data-toast="我的礼物"></a>
+  <a class="hot" style="left:78%;top:52.4%;width:22%;height:7.55%" href="javascript:void(0)" data-toast="我的勋章"></a>
+  <!-- 第三行 -->
+  <a class="hot" style="left:3%;top:60.89%;width:22%;height:7.55%" href="javascript:void(0)" data-toast="我的车库"></a>
+  <a class="hot" style="left:28%;top:60.89%;width:22%;height:7.55%" href="javascript:void(0)" data-toast="我的足迹"></a>
+  <a class="hot" style="left:53%;top:60.89%;width:22%;height:7.55%" href="javascript:void(0)" data-toast="共行·致远"></a>
+  <!-- 会员横幅 -->
+  <a class="hot" style="left:3%;top:69.86%;width:92%;height:8.5%" href="javascript:void(0)" data-toast="领「挚友同行」勋章赢专属惊喜"></a>
+  <!-- 统一底部导航 -->
+  <img class="navbar" src="assets/nav/nav_mine.png?v=202612152110" alt="">
+  <a class="hot" style="left:0%;top:92.42%;width:20%;height:4.30%" href="discover.html"></a>
+  <a class="hot" style="left:20%;top:92.42%;width:20%;height:4.30%" href="featured.html"></a>
+  <a class="hot" style="left:40%;top:92.42%;width:20%;height:4.30%" href="car.html"></a>
+  <a class="hot" style="left:60%;top:92.42%;width:20%;height:4.30%" href="service.html"></a>
+  <a class="hot" style="left:80%;top:92.42%;width:20%;height:4.30%" href="mine.html"></a>
+</div>
+<div class="bottom-gap"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js?v=202612192255"></script>
+</body>
+</html>

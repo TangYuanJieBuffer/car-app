@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+  /* 未激活守卫：先于任何渲染执行。未激活时只能停留在 login.html，
+     直接打开 index/discover/shop/profile/service 都会被退回登录页。 */
+  (function () {
+    var KEY = 'app.activation.v1', MODEL = 'GLS480';
+    // file:// 仅用于本地预览与截图（APK 内页面一律走 https://app.local）
+    if (location.protocol === 'file:') return;
+    function norm(s) { return String(s || '').toUpperCase().replace(/[\s\-_·.]+/g, ''); }
+    /* 兼容两种写入形态：显式 activated:true，或旧版只写了 {model, code} */
+    /* WebClip / Safari 下 ITP 会清 localStorage，用同源 cookie（benz_act）兜底 */
+    function fromCookie() {
+      try {
+        var m = document.cookie.match(/(?:^|;\s*)benz_act=([^;]*)/);
+        if (!m) return null;
+        var c = JSON.parse(decodeURIComponent(m[1]));
+        return c && typeof c === 'object' ? c : null;
+      } catch (e) { return null; }
+    }
+    function ready() {
+      var a = null;
+      try { a = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { a = null; }
+      if (!a || norm(a.model) !== norm(MODEL)) a = fromCookie();
+      if (!a || norm(a.model) !== norm(MODEL)) return false;
+      if (a.expireAt && new Date(a.expireAt).getTime() < Date.now()) return false;
+      return a.activated === true || !!a.code;
+    }
+    function guard() {
+      if (ready()) return true;
+      try { document.documentElement.style.visibility = 'hidden'; } catch (e) {}
+      location.replace('login.html');
+      return false;
+    }
+    guard();
+    window.addEventListener('pageshow', function (e) { if (e.persisted) guard(); });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) guard();
+    });
+  })();
+  </script>
+  <script>
+  /* 首帧即锁定缩放比：用上一页算好的比例，跨页切换时底栏不出现任何一帧偏差 */
+  (function () {
+    function vh() {
+      var vv = (window.visualViewport && window.visualViewport.height) || 0;
+      var ih = window.innerHeight || 0;
+      var ch = document.documentElement.clientHeight || 0;
+      var sh = (window.screen && window.screen.height) || 0;
+      if (sh > 0 && ih > 0 && sh > ih * 1.35) sh = 0;   // 安卓 WebView 可能返回物理像素，忽略
+      var std = (window.navigator.standalone === true) ||
+                !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      // 桌面图标（WebClip）是无工具栏全屏：按整屏高度取比例，画布才能满宽、两侧不露白
+      if (std) return Math.max(vv, ih, ch, sh) || 926;
+      return Math.max(vv, ih, ch) || 926;
+    }
+    /* 手机端一律按「宽度」定比例：428×926 与主流 iPhone 宽高比几乎一致（0.462），
+       按宽缩放才能满宽铺满，左右绝不会露出底色；高度不足的那一点交给 --gap 渐变兜底。 */
+    function calc(h) {
+      var w = window.innerWidth || 428;
+      return w >= 600 ? Math.min(1, w / 428, h / 926) : w / 428;
+    }
+    var hit = 0;
+    try { hit = parseFloat(sessionStorage.getItem('__frameS')) || 0; } catch (e) { hit = 0; }
+    var real = calc(vh());
+    var use = (hit > 0.2 && Math.abs(hit - real) < 0.02) ? hit : real;
+    /* 画布固定 926 逻辑高：按宽缩放后，iPhone 上 926×W/428 正好等于整屏高度，
+       底栏落在屏幕底部；不随 innerHeight 变化，避免底部锚定的元素错位。 */
+    var hh = vh();
+    var st = document.documentElement.style;
+    st.setProperty('--s', use);
+    st.setProperty('--gap', Math.max(0, hh - 926 * use) + 'px');
+    window.__vwH = vh;
+    window.__fitCalc = function () {
+      var h = vh(), v = calc(h), s2 = document.documentElement.style;
+      s2.setProperty('--s', v);
+      s2.setProperty('--gap', Math.max(0, h - 926 * v) + 'px');
+      try { sessionStorage.setItem('__frameS', v); } catch (e) {}
+      return v;
+    };
+  })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#11151c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="车控" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>我的 · 用户lf1ddd</title>
+  <style>
+    :root { --frame-w: 428px; --frame-h: 926px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; min-height: 100%; background: #11151c; }
+    body { display: flex; align-items: flex-start; justify-content: center; min-height: 100vh; }
+    .phone {
+      position: relative;
+      transform: scale(var(--s, 1));
+      transform-origin: top center;
+      width: var(--frame-w);
+      height: var(--frame-h);
+      flex: 0 0 var(--frame-w);
+      overflow: hidden;
+      background: #fff;
+      isolation: isolate;
+      font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    }
+    .page-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .hot {
+      position: absolute;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      z-index: 10;
+    }
+
+    /* ---------- 车辆管理卡片：与 E300L 同款浅色玻璃渐变背景 + 深色文字 ---------- */
+    .garage-card {
+      position: absolute;
+      left: 16px;
+      top: 277px;
+      width: 396px;
+      height: 104px;
+      border-radius: 17px;
+      overflow: hidden;
+      background: #bfc3d5 url("assets/pf_garage_bg.jpg") center / 100% 100% no-repeat;
+      z-index: 2;
+      pointer-events: none;
+      user-select: none;
+    }
+    .garage-card .gc-label {
+      position: absolute;
+      left: 16.6px;
+      top: 44.1px;
+      display: flex;
+      align-items: center;
+      height: 14px;
+      font-family: "Noto Sans SC Card", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      line-height: 14px;
+      font-weight: 500;
+      color: #0b0e13;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+    .garage-card .gc-arrow {
+      display: block;
+      width: 6.8px;
+      height: 12.6px;
+      margin-left: 8.2px;
+    }
+    .garage-card .gc-name {
+      position: absolute;
+      left: 15.4px;
+      top: 69.9px;
+      font-family: "Noto Sans SC Card", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 16.5px;
+      line-height: 20px;
+      font-weight: 700;
+      color: #0b0e13;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+    .garage-card .gc-car {
+      position: absolute;
+      right: 0;
+      bottom: 22.7px;
+      width: 132px;
+      height: auto;
+      display: block;
+    }
+
+    /* ---------- 顶栏（与车辆页 index.html 完全同源同尺寸） ---------- */
+    .top-actions {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 0;
+      z-index: 15;
+      pointer-events: none;
+    }
+    .nav-btn {
+      position: absolute;
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      pointer-events: auto;
+      line-height: 0;
+    }
+    .nav-ic {
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* ---------- 资料叠加层 ---------- */
+    .avatar-img {
+      position: absolute;
+      /* 底图里那圈浅色占位圆盘实测：中心 (70.2, 150)，直径 74.5 —— 之前 35/110/72 小了且偏上，
+         露出底图圆盘的白边；这里按中心对齐并外扩 2px 盖干净 */
+      left: 31.2px;
+      top: 111px;
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      object-fit: cover;
+      z-index: 12;
+      display: none;
+      pointer-events: none;
+      box-shadow: none;
+    }
+    .avatar-img.on { display: block; }
+    .badge {
+      position: absolute;
+      left: 85px;
+      top: 111px;
+      width: 22px;
+      height: 22px;
+      border: 0;
+      padding: 0;
+      background: url("assets/avatar-badge.png") center / 22px 22px no-repeat;
+      cursor: pointer;
+      z-index: 13;
+    }
+    .uname {
+      position: absolute;
+      left: 34px;
+      top: 196px;
+      max-width: 280px;
+      font-size: 17px;
+      line-height: 22px;
+      font-weight: 600;
+      color: #14161a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 12;
+      pointer-events: none;
+    }
+    .stats {
+      position: absolute;
+      left: 35px;
+      top: 240px;
+      height: 17px;
+      z-index: 12;
+      display: flex;
+      gap: 15px;
+      font-size: 15px;
+      line-height: 17px;
+      color: #3d434f;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .st { white-space: nowrap; }
+    .st em { font-style: normal; }
+    .st b { font-weight: 600; color: #14161a; margin-left: 6px; }
+
+    /* ---------- 编辑资料弹层 ---------- */
+    .sheet-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(4, 6, 10, .5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .28s ease;
+      z-index: 58;
+    }
+    .sheet {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      transform: translateY(102%);
+      transition: transform .38s cubic-bezier(.22, 1, .36, 1);
+      background: linear-gradient(180deg, #22262f 0%, #14161b 100%);
+      border-radius: 24px 24px 0 0;
+      padding: 0 20px 26px;
+      z-index: 60;
+      color: #fff;
+      /* 收起时不投影：阴影会从画布底部渗出，形成一条暗带 */
+      box-shadow: none;
+    }
+    body.open .sheet-mask { opacity: 1; pointer-events: auto; }
+    body.open .sheet {
+      transform: translateY(0);
+      box-shadow: 0 -18px 50px rgba(0, 0, 0, .45);
+    }
+
+    .sheet-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 58px;
+      font-size: 16.5px;
+      font-weight: 600;
+      letter-spacing: .3px;
+    }
+    .sheet-x {
+      width: 30px;
+      height: 30px;
+      border: 0;
+      background: transparent;
+      color: rgba(255, 255, 255, .5);
+      font-size: 17px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 54px;
+      border-top: 1px solid rgba(255, 255, 255, .07);
+    }
+    .row .lbl { font-size: 14.5px; color: rgba(255, 255, 255, .72); flex: 0 0 138px; white-space: nowrap; }
+    .row input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      text-align: right;
+      font-family: inherit;
+      font-size: 15.5px;
+      font-weight: 500;
+      color: #fff;
+      outline: none;
+      padding: 14px 0;
+    }
+    .row input::placeholder { color: rgba(255, 255, 255, .26); font-weight: 400; }
+    .row input[type=number]::-webkit-outer-spin-button,
+    .row input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+    /* 地图距离：小数输入 + 米/公里切换 */
+    .row.dist-row .lbl { flex: 0 0 auto; margin-right: 10px; }
+    .row.dist-row input { flex: 1 1 auto; min-width: 54px; padding-right: 10px; }
+    .unit-seg {
+      flex: 0 0 auto;
+      display: flex;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, .08);
+    }
+    .unit-seg button {
+      border: 0;
+      background: transparent;
+      color: rgba(255, 255, 255, .52);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1;
+      padding: 7px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .unit-seg button.on {
+      background: rgba(255, 255, 255, .92);
+      color: #14161a;
+      font-weight: 600;
+    }
+
+    .av-pick {
+      display: block;
+      width: 46px;
+      height: 46px;
+      margin: 6px 0;
+      border-radius: 50%;
+      border: 1px dashed rgba(255, 255, 255, .3);
+      background: rgba(255, 255, 255, .06) center / cover no-repeat;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      flex: 0 0 46px;
+    }
+    .av-pick::after {
+      content: "更换";
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: rgba(255, 255, 255, .72);
+      background: rgba(0, 0, 0, .34);
+      opacity: 0;
+      transition: opacity .2s;
+    }
+    .av-pick.has::after { opacity: 1; }
+    /* 有照片时去掉虚线边框，否则照片边缘会多出一圈白虚线 */
+    .av-pick.has { border-color: transparent; }
+    /* 头像选择：<label for="filePick"> 原生唤起相册；input 不能 display:none（iOS WebKit 会忽略程序化点击） */
+    .av-file {
+      position: fixed;
+      left: -9999px;
+      top: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .sheet-ft { display: flex; gap: 12px; margin-top: 20px; }
+    .sheet-ft button {
+      flex: 1;
+      height: 46px;
+      border: 0;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 15.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #btnCancel { background: rgba(255, 255, 255, .09); color: rgba(255, 255, 255, .78); }
+    #btnSave { background: linear-gradient(135deg, #6f7ea8, #4f5c82); color: #fff; }
+
+    @media (min-width: 600px) {
+      body { padding: 22px 0; align-items: center; background: radial-gradient(circle at 50% 25%, #2a3243 0%, #11151c 62%); }
+      .phone { border-radius: 36px; box-shadow: 0 30px 90px rgba(0, 0, 0, .52); }
+    }
+    @media (max-width: 599px) {
+      /* 视口高于 926px 时，只在 --gap 高度内由画布最后一行颜色淡到页面底色，不留深色底 */
+      html, body {
+        background-color: #e8e9ed;
+        /* 画布下方 --gap 高度内：由画布最后一行颜色过渡到页面底色，接缝无硬边、无深色块 */
+        background-image: linear-gradient(180deg, rgb(186, 186, 186) 0%, #e8e9ed 55%, #e8e9ed 100%);
+        background-repeat: no-repeat;
+        background-size: 100% var(--gap, 0px);
+        background-position: left bottom;
+      }
+      body { overflow: hidden; }
+    }
+    /* ---------- 16:9 一类宽屏手机（iPhone 6/7/8/SE、Plus）：按宽等比缩放后，画布比屏幕高约 18%。
+       这里不压扁、不裁切，保持设计原比例：整页可上下滚动，滑到底就是底栏与下半部分内容。
+       圆角全面屏宽高比 ≈0.462（926 逻辑高正好等于整屏），不命中此查询，行为与原来完全一致。 ---------- */
+    @media (max-width: 599px) and (min-aspect-ratio: 463/1000) {
+      html {
+        height: auto;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
+      }
+      /* 不在这里裁切画布：交给页面滚动。用 html body 提高优先级，
+         覆盖文件后面 max-width:599px 里那条 body{overflow:hidden}。 */
+      html body {
+        overflow: visible;
+      }
+    }
+
+    /* ---------- floating tab bar：5 项胶囊（参考图 432x99 实测 1:1） ---------- */
+    .tabbar {
+      position: absolute;
+      left: 22px;
+      right: 22px;
+      bottom: 31px;
+      height: 66px;
+      border-radius: 33px;
+      background: #fefefe;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      box-shadow:
+        0 3px 14px rgba(24, 32, 48, 0.10),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.92);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      padding: 0 7px;
+      box-sizing: border-box;
+      z-index: 30;
+    }
+
+    .tab {
+      position: relative;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 11.5px 0 0;
+      gap: 6px;
+      border: 0;
+      background: none;
+      margin: 0;
+      font-family: inherit;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 选中态：浅灰胶囊（参考图实测 80 x 52 / 圆角 26 / #ececec） */
+    .tab::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 7px;
+      width: 80px;
+      height: 52px;
+      margin-left: -40px;
+      border-radius: 26px;
+      background: #ececec;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      pointer-events: none;
+    }
+
+    .tab.active::before { opacity: 1; }
+
+    .tab .ico {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 26px;
+      pointer-events: none;
+    }
+
+    .tab .ico svg {
+      display: block;
+      margin: 0 !important;
+      pointer-events: none;
+    }
+
+    .tab .lbl {
+      flex: 0 0 auto;
+      height: 12px;
+      position: relative;
+      font-size: 10.5px;
+      line-height: 12px;
+      font-weight: 500;
+      letter-spacing: 0.1px;
+      color: #0d0d0d;
+      white-space: nowrap;
+    }
+
+  
+    .tab .ico .tab-ic{display:block;margin:0!important;pointer-events:none;object-fit:contain;-webkit-user-drag:none;}
+</style>
+<style>
+  /* iOS 27 桌面图标（WebClip）顶部适配：
+     视口被系统压到状态栏下方（crop = screen.height - innerHeight），系统在视口顶部叠加约 24~28px 的
+     “滚动边缘”模糊带，网页侧没有关闭开关。这里把画布按“状态栏下的可用高度”铺满，并把页面顶部 UI
+     下移到刚越过模糊带（屏幕 = 状态栏下沿 + 约 24px，随各机型 crop 自适应）；下部内容与底栏位置不变。
+     普通浏览器 / 安卓 APK 不命中（无 ios-* 类），样式与缩放逻辑同修改前。 */
+  .ios-sb-band { display: none; }
+  html.ios-lb .ios-sb-band {
+    display: block; position: fixed; left: 0; top: 0; width: 100%; height: 18px;
+    background-color: rgb(95, 100, 129); z-index: 2147483647; pointer-events: none;
+  }
+  .top-actions { transform: translateY(max(0px, calc(env(safe-area-inset-top, 0px) - 24px))); }
+  html.ios-lb .top-actions { transform: translateY(var(--ios-shift, 0px)); }
+  html.ios-lb { height: 100%; overflow: hidden; background-color: rgb(95, 100, 129); }
+  html.ios-lb body { overflow: hidden; background-color: rgb(95, 100, 129); }
+</style>
+</head>
+<body>
+  <div class="ios-sb-band" aria-hidden="true"></div>
+  <div class="phone">
+    <img class="page-bg" src="assets/ref_pf_clean.jpg" alt="" />
+    <!-- 车辆管理卡片：与 E300L 同款（浅色玻璃渐变背景 + 深色文字 + 对应车型车图） -->
+    <div class="garage-card" aria-hidden="true">
+      <div class="gc-label">车辆管理<svg class="gc-arrow" viewBox="0 0 8 14" aria-hidden="true"><path d="M1.4 1.6 L6.4 7 L1.4 12.4" fill="none" stroke="#0b0e13" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="gc-name">梅赛德斯-迈巴赫 GLS 480</div>
+      <img class="gc-car" src="assets/car-gl480.png" style="width:124px;bottom:19px" alt="" />
+    </div>
+
+
+
+    <!-- 顶栏：与车辆页同一份代码，保证 1:1 -->
+    <div class="top-actions">
+      <button class="nav-btn" type="button" aria-label="扫一扫"
+              style="left:27.9px;top:27.6px;width:23px;height:23px">
+        <img class="nav-ic" src="assets/icons/nav_scan.png" alt="" />
+      </button>
+
+      <button class="nav-btn" type="button" aria-label="客服"
+              style="left:331px;top:27.7px;width:21.9px;height:21.9px">
+        <img class="nav-ic" src="assets/icons/nav_headset.png" alt="" />
+      </button>
+
+      <button class="nav-btn" type="button" aria-label="消息"
+              style="left:377.7px;top:28.5px;width:23.1px;height:19.6px">
+        <svg class="nav-ic" width="23.1" height="19.6" viewBox="0 0 21.4 18.2" aria-hidden="true">
+          <path fill="#ffffff" d="M5.3 0.2 H16.1 A5.2 5.2 0 0 1 21.3 5.4 V9.6 A5.2 5.2 0 0 1 19.4 13.7 L19.4 15.4 L18.2 18.2 L13.8 15.4 H5.3 A5.2 5.2 0 0 1 0.1 8.7 V5.4 A5.2 5.2 0 0 1 5.3 0.2 Z"/>
+          <g fill="#242a44">
+            <rect x="4.7" y="4.0" width="7.2" height="1.9" rx="0.95"/>
+            <rect x="4.7" y="7.6" width="10.0" height="1.9" rx="0.95"/>
+            <rect x="4.7" y="11.2" width="12.2" height="1.9" rx="0.95"/>
+          </g>
+        </svg>
+      </button>
+    </div>
+
+
+    <!-- 可编辑资料层 -->
+    <img class="avatar-img" id="avatarImg" alt="" />
+    <button class="badge" id="badge" aria-label="编辑头像"></button>
+    <div class="uname" id="uname">用户lf1ddd</div>
+    <div class="stats">
+      <span class="st"><em>此刻</em><b id="vLikes">0</b></span>
+      <span class="st"><em>关注</em><b id="vFollow">0</b></span>
+      <span class="st"><em>粉丝</em><b id="vFans">0</b></span>
+    </div>
+
+    <button class="hot" style="left:27.9px;top:27.6px;width:23px;height:23px;z-index:16" aria-label="扫一扫"></button>
+    <button class="hot" style="left:331px;top:27.7px;width:21.9px;height:21.9px;z-index:16" aria-label="客服"></button>
+    <button class="hot" style="left:377.7px;top:28.5px;width:23.1px;height:19.6px;z-index:16" aria-label="消息"></button>
+
+    <button class="hot" id="hotAvatar" style="left:33px;top:108px;width:76px;height:76px" aria-label="编辑资料"></button>
+    <button class="hot" style="left:330px;top:182px;width:86px;height:32px" aria-label="个人主页"></button>
+    <button class="hot" style="left:14px;top:266px;width:400px;height:118px" aria-label="车辆"></button>
+
+
+    <!-- 编辑资料弹层 -->
+    <div class="sheet-mask" id="mask"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-label="编辑资料">
+      <div class="sheet-hd">
+        <span>编辑资料</span>
+        <button class="sheet-x" id="btnX" aria-label="关闭">✕</button>
+      </div>
+
+      <div class="row">
+        <span class="lbl">头像</span>
+        <label class="av-pick" id="avPick" for="filePick" role="button" aria-label="更换头像"></label>
+      </div>
+
+      <label class="row"><span class="lbl">名称</span><input id="fName" maxlength="12" placeholder="请输入名称" /></label>
+      <label class="row"><span class="lbl">此刻数量</span><input id="fLikes" type="number" inputmode="numeric" min="0" placeholder="0" /></label>
+      <label class="row"><span class="lbl">关注数量</span><input id="fFollow" type="number" inputmode="numeric" min="0" placeholder="0" /></label>
+      <label class="row"><span class="lbl">粉丝数量</span><input id="fFans" type="number" inputmode="numeric" min="0" placeholder="0" /></label>
+      <label class="row"><span class="lbl">车辆油量 %</span><input id="fFuel" type="number" inputmode="numeric" min="0" max="100" placeholder="未设置" /></label>
+      <label class="row"><span class="lbl">车辆续航里程 km</span><input id="fRange" type="number" inputmode="numeric" min="0" placeholder="未设置" /></label>
+      <div class="row dist-row"><span class="lbl">地图距离</span><input id="fDist" type="text" inputmode="decimal" autocomplete="off" placeholder="未设置" /><span class="unit-seg" id="fDistUnit"><button type="button" data-u="km" class="on">公里</button><button type="button" data-u="m">米</button></span></div>
+
+      <div class="sheet-ft">
+        <button id="btnCancel">取消</button>
+        <button id="btnSave">保存</button>
+      </div>
+    </div>
+    <!-- 底部胶囊导航 -->
+    <nav class="tabbar" aria-label="底部导航">
+      <button class="tab" type="button" onclick="location.href='discover.html'" aria-label="发现">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/discover.png" alt="" style="width:20.8px;height:20.8px" /></span>
+        <span class="lbl">发现</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='service.html'" aria-label="服务">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/service.png" alt="" style="width:31.6px;height:19.6px" /></span>
+        <span class="lbl">服务</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='index.html'" aria-label="车辆">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/car.png" alt="" style="width:26.4px;height:26px" /></span>
+        <span class="lbl">车辆</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='shop.html'" aria-label="商店">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/shop.png" alt="" style="width:24px;height:22.8px" /></span>
+        <span class="lbl">商店</span>
+      </button>
+      <button class="tab active" type="button" aria-label="我的">
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/mine.png" alt="" style="width:26px;height:22.8px" /></span>
+        <span class="lbl">我的</span>
+      </button>
+    </nav>
+  </div>
+
+  <input type="file" id="filePick" class="av-file" accept="image/*" />
+
+  <script>
+    (function () {
+      var phone = document.querySelector('.phone');
+      /* 读取状态栏安全区高度：黑色透明状态栏（black-translucent）的 WebClip 视口铺满整屏
+         （innerHeight ≈ screen.height，crop=0），此时用 env(safe-area-inset-top) 判断内容起点；
+         测试可通过 window.__iosSafeTop 注入；读不到时按 iPhone 典型值 59 兜底 */
+      function safeTop() {
+        if (window.__iosSafeTop != null) return Number(window.__iosSafeTop) || 0;
+        try {
+          var d = document.createElement('div');
+          d.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+          (document.body || document.documentElement).appendChild(d);
+          var v = parseFloat(getComputedStyle(d).paddingTop) || 0;
+          if (d.parentNode) d.parentNode.removeChild(d);
+          return v > 0 ? v : 59;
+        } catch (e) { return 59; }
+      }
+      function fit() {
+        var h = window.__vwH();
+        var w = window.innerWidth || 428;
+        var ph = document.querySelector('.phone');
+        var root = document.documentElement;
+        /* iOS 27 桌面图标（WebClip）：视口落在状态栏下方（crop = screen.height - innerHeight），
+           系统在视口顶部叠加约 24~28px 的模糊带。画布按整屏高度还原 1:1 并上移 crop（只显示旧
+           “透明状态栏”方案下状态栏下方那段），顶栏图标按 --ios-shift 下移到
+           刚越过模糊带（状态栏下沿 + 24px，随机型自适应）；其余内容与底栏保持 1:1。
+           普通浏览器 / 安卓 APK 不命中 lb，仍走原逻辑。 */
+        var std = (window.navigator.standalone === true) ||
+                  !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        var ih = window.innerHeight || 0;
+        var sh = (window.screen && window.screen.height) || 0;
+        var lb = std && w < 600 && ih > 0 && sh > 0 && (sh - ih) >= 24 && (sh - ih) <= 150;
+        /* 黑色透明状态栏（black-translucent）的 WebClip：视口铺满整屏（crop≈0），无法再用 crop 判断，走同一套顶部适配 */
+        var fs = std && w < 600 && ih > 0 && sh > 0 && (sh - ih) <= 24;
+        if (lb || fs) root.classList.add('ios-lb'); else root.classList.remove('ios-lb');
+        if ((lb || fs) && ph) {
+          var crop = Math.max(0, sh - ih);
+          var sx = w / 428, sy = (fs ? ih : sh) / 926;
+          /* 顶部 UI 起点（屏内 pt）：视口在状态栏下方时 = 状态栏高度 + 24；全屏透明状态栏时 = 安全区 + 20（约 79） */
+          var inset = fs ? Math.max(79, safeTop() + 20) - crop : crop + 24;
+          var shift = Math.max(0, inset / sy - 27.6);
+          root.style.setProperty('--ios-top', crop + 'px');
+          root.style.setProperty('--ios-shift', shift + 'px');
+          ph.style.transformOrigin = 'top center';
+          ph.style.transform = (fs ? '' : 'translateY(-' + crop + 'px) ') + 'scale(' + sx + ',' + sy + ')';
+          document.body.style.height = ih + 'px';
+          root.style.setProperty('--s', sx);
+          root.style.setProperty('--gap', '0px');
+          return;
+        }
+        root.style.removeProperty('--ios-top');
+        root.style.removeProperty('--ios-shift');
+        var s = w >= 600 ? Math.min(1, w / 428, h / 926) : w / 428;
+        if (ph) {
+          ph.style.transformOrigin = 'top center';
+          ph.style.transform = 'scale(' + s + ')';
+        }
+        document.body.style.height = (926 * s) + 'px';
+        root.style.setProperty('--s', s);
+        root.style.setProperty('--gap', Math.max(0, h - 926 * s) + 'px');
+      }
+      fit();
+      requestAnimationFrame(fit);
+      [80, 200, 450, 900, 1600].forEach(function (t) { setTimeout(fit, t); });
+      window.addEventListener('resize', fit);
+      window.addEventListener('pageshow', fit);
+      window.addEventListener('orientationchange', fit);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+
+      var KEY = "app.profile.v1";
+      var $ = function (id) { return document.getElementById(id); };
+
+      var elName = $("uname"), elLikes = $("vLikes"), elFollow = $("vFollow"),
+          elFans = $("vFans"), elAvatar = $("avatarImg");
+
+      var data = { name: "用户lf1ddd", avatar: "", likes: "", follow: "", fans: "", fuel: "", range: "", dist: "", distUnit: "km" };
+
+      function load() {
+        try {
+          var raw = localStorage.getItem(KEY);
+          if (raw) {
+            var o = JSON.parse(raw);
+            for (var k in data) if (o[k] !== undefined && o[k] !== null) data[k] = o[k];
+            // 旧默认名一次性迁移（用户自定义的名字不动）
+            if (data.name === "用户lo8rhk") data.name = "用户lf1ddd";
+          }
+        } catch (e) {}
+      }
+
+      function fmtNum(v) {
+        var n = parseInt(v, 10);
+        if (!isFinite(n) || n <= 0) return "0";
+        if (n >= 10000) {
+          var s = (n / 10000).toFixed(1);
+          if (s.slice(-2) === ".0") s = s.slice(0, -2);
+          return s + "万";
+        }
+        return String(n);
+      }
+
+      function paint() {
+        elName.textContent = data.name || "用户lf1ddd";
+        elLikes.textContent = fmtNum(data.likes);
+        elFollow.textContent = fmtNum(data.follow);
+        elFans.textContent = fmtNum(data.fans);
+
+        if (data.avatar) {
+          elAvatar.src = data.avatar;
+          elAvatar.classList.add("on");
+        } else {
+          elAvatar.removeAttribute("src");
+          elAvatar.classList.remove("on");
+        }
+      }
+
+      // ---- 地图距离：小数输入 + 米/公里 ----
+      var curUnit = "km";
+
+      function cleanDistInput(v) {
+        v = String(v == null ? "" : v).replace(/[^0-9.]/g, "");
+        var i = v.indexOf(".");
+        if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, "");
+        if (i >= 0) {
+          var p = v.split(".");
+          if (p[1] && p[1].length > 2) v = p[0] + "." + p[1].slice(0, 2);
+        }
+        return v.length > 6 ? v.slice(0, 6) : v;
+      }
+
+      function normDist(v) {
+        v = cleanDistInput(v);
+        if (v === "" || v === ".") return "";
+        if (v.slice(-1) === ".") v = v.slice(0, -1);
+        var n = parseFloat(v);
+        if (!isFinite(n) || n < 0) return "";
+        return String(parseFloat(n.toFixed(2)));
+      }
+
+      function paintUnit() {
+        var bs = $("fDistUnit").children;
+        for (var i = 0; i < bs.length; i++) {
+          bs[i].classList.toggle("on", bs[i].getAttribute("data-u") === curUnit);
+        }
+      }
+
+      $("fDistUnit").addEventListener("click", function (e) {
+        var b = e.target.closest ? e.target.closest("button[data-u]") : null;
+        if (!b) return;
+        e.preventDefault();
+        e.stopPropagation();
+        curUnit = b.getAttribute("data-u") === "m" ? "m" : "km";
+        paintUnit();
+      });
+
+      $("fDist").addEventListener("input", function () {
+        var v = cleanDistInput(this.value);
+        if (v !== this.value) this.value = v;
+      });
+
+      $("fDist").addEventListener("blur", function () {
+        this.value = normDist(this.value);
+      });
+
+      // ---- 打开 / 关闭 ----
+      var body = document.body;
+      function open() {
+        $("fName").value = data.name || "";
+        $("fLikes").value = data.likes;
+        $("fFollow").value = data.follow;
+        $("fFans").value = data.fans;
+        $("fFuel").value = data.fuel;
+        $("fRange").value = data.range;
+        curUnit = data.distUnit === "m" ? "m" : "km";
+        $("fDist").value = data.dist || "";
+        paintUnit();
+        var ap = $("avPick");
+        ap.style.backgroundImage = data.avatar ? "url(" + data.avatar + ")" : "none";
+        ap.classList.toggle("has", !!data.avatar);
+        body.classList.add("open");
+      }
+      function close() { body.classList.remove("open"); }
+
+      $("hotAvatar").addEventListener("click", open);
+      $("badge").addEventListener("click", open);
+      $("mask").addEventListener("click", close);
+      $("btnX").addEventListener("click", close);
+      $("btnCancel").addEventListener("click", close);
+
+      // ---- 头像选择（居中裁成正方形）----
+      var pendingAvatar = null;
+      $("filePick").addEventListener("change", function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (!f) return;
+        var fr = new FileReader();
+        fr.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            var S = 256, cv = document.createElement("canvas");
+            cv.width = S; cv.height = S;
+            var ctx = cv.getContext("2d");
+            var side = Math.min(img.width, img.height);
+            ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S);
+            var url = cv.toDataURL("image/jpeg", 0.86);
+            pendingAvatar = url;
+            var ap = $("avPick");
+            ap.style.backgroundImage = "url(" + url + ")";
+            ap.classList.add("has");
+          };
+          img.src = fr.result;
+        };
+        fr.readAsDataURL(f);
+        e.target.value = "";
+      });
+
+      // ---- 同步到 Android 桌面小组件（同源接口 /__w，由 MainActivity 落到 SharedPreferences）----
+      var WIDGET_MODEL = "梅赛德斯-迈巴赫GLS480";
+      function pushWidget() {
+        // 清空输入框时回落到首页默认值（134 公里 / 27%），否则组件会停在旧数字、
+        // 与首页显示对不上
+        function numOr(v, def) {
+          var n = String(v == null ? "" : v).replace(/[^0-9]/g, "");
+          return n === "" ? String(def) : n;
+        }
+        try {
+          fetch("/__w?model=" + encodeURIComponent(WIDGET_MODEL)
+            + "&range=" + encodeURIComponent(numOr(data.range, 134))
+            + "&fuel=" + encodeURIComponent(numOr(data.fuel, 27)),
+            { cache: "no-store" }).catch(function () {});
+        } catch (e) {}
+      }
+
+      // ---- 保存 ----
+      $("btnSave").addEventListener("click", function () {
+        data.name = ($("fName").value || "").trim() || "用户lf1ddd";
+        data.likes = ($("fLikes").value || "").trim();
+        data.follow = ($("fFollow").value || "").trim();
+        data.fans = ($("fFans").value || "").trim();
+        data.fuel = ($("fFuel").value || "").trim();
+        data.range = ($("fRange").value || "").trim();
+        data.dist = normDist($("fDist").value);
+        data.distUnit = curUnit;
+        if (pendingAvatar) { data.avatar = pendingAvatar; pendingAvatar = null; }
+
+        try {
+          localStorage.setItem(KEY, JSON.stringify(data));
+        } catch (err) {
+          // 头像太大时降级保存，避免整条写不进去
+          if (data.avatar) {
+            data.avatar = "";
+            try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e2) {}
+          }
+        }
+        paint();
+        pushWidget();
+        close();
+      });
+
+      load();
+      paint();
+      pushWidget();
+    })();
+  </script>
+</body>
+</html>
