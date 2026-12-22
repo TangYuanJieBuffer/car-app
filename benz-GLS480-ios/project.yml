@@ -1,0 +1,75 @@
+name: BenzGLS480
+
+options:
+  bundleIdPrefix: com.demo
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  developmentLanguage: zh-Hans
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    CLANG_ENABLE_MODULES: YES
+
+targets:
+  BenzGLS480:
+    type: application
+    platform: iOS
+    sources:
+      - path: BenzGLS480
+        excludes:
+          - "Info.plist"
+      - path: ../benz-GLS480-andr
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.benz.demo.gls480
+        PRODUCT_NAME: BenzGLS480
+        INFOPLIST_FILE: BenzGLS480/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+        PROVISIONING_PROFILE_SPECIFIER: "$(sigh_app)"
+    dependencies:
+      - target: BenzGLS480Widget
+        embed: true
+        codeSign: true
+
+  BenzGLS480Widget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: BenzGLS480Widget
+        excludes:
+          - "Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.benz.demo.gls480.widget
+        PRODUCT_NAME: BenzGLS480Widget
+        INFOPLIST_FILE: BenzGLS480Widget/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+        PROVISIONING_PROFILE_SPECIFIER: "$(sigh_widget)"
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+
+schemes:
+  BenzGLS480:
+    build:
+      targets:
+        BenzGLS480: all
+    run:
+      config: Debug
+    archive:
+      config: Release

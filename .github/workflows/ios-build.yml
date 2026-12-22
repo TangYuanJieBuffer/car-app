@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "unsigned（只验证编译，默认）| adhoc（证书 Secrets）| testflight（ASC API Key，自动上传）"
+        description: "unsigned（默认，仅 E300）| batch（批量构建其他 9 车型）| adhoc（证书 Secrets）| testflight（ASC API Key）"
         required: false
         default: "unsigned"
   push:
@@ -465,3 +465,81 @@ jobs:
             _ci/tf-export.log
             _ci/tf-upload.log
           if-no-files-found: warn
+
+  # ============================================================
+  # 批量构建其他 9 个车型（workflow_dispatch mode=batch 触发）
+  # 一次编译 9 个工程，各自产出未签名 ipa，最后打成单一 zip 便于一次性下载
+  # ============================================================
+  build-batch:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'batch'
+    runs-on: macos-15
+    timeout-minutes: 90
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { dir: benz-S480-ios,       target: BenzS480,       ipa: BenzS480-unsigned.ipa }
+          - { dir: benz-GLS480-ios,     target: BenzGLS480,     ipa: BenzGLS480-unsigned.ipa }
+          - { dir: benz-GLE450-ios,     target: BenzGLE450,     ipa: BenzGLE450-unsigned.ipa }
+          - { dir: porsche-911-ios,     target: Porsche911,     ipa: Porsche911-unsigned.ipa }
+          - { dir: porsche-cayenne-ios, target: PorscheCayenne, ipa: PorscheCayenne-unsigned.ipa }
+          - { dir: porsche-panamera-ios,target: PorschePanamera,ipa: PorschePanamera-unsigned.ipa }
+          - { dir: landrover-ios,       target: LandRover,      ipa: LandRover-unsigned.ipa }
+          - { dir: defender-ios,        target: Defender,       ipa: Defender-unsigned.ipa }
+          - { dir: landroversport-ios,  target: LandRoverSport, ipa: LandRoverSport-unsigned.ipa }
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        working-directory: ${{ matrix.dir }}
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: ${{ matrix.dir }}
+        run: |
+          set -o pipefail
+          mkdir -p ../_ci
+          xcodebuild \
+            -project ${{ matrix.target }}.xcodeproj \
+            -scheme ${{ matrix.target }} \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ../_ci/dd \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee ../_ci/${{ matrix.target }}.build.log
+
+      - name: Package unsigned ipa
+        working-directory: ${{ matrix.dir }}
+        run: |
+          APP=$(find ../_ci/dd/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          NAME=$(basename "$APP")
+          echo "APP=$APP"
+          rm -rf ../_ci/Payload
+          mkdir -p ../_ci/Payload
+          cp -R "$APP" ../_ci/Payload/
+          find ../_ci/Payload -type d -name "_CodeSignature" -prune -exec rm -rf {} + 2>/dev/null || true
+          find ../_ci/Payload -type d -name "SC_Info" -prune -exec rm -rf {} + 2>/dev/null || true
+          find ../_ci/Payload -name "CodeResources" -delete 2>/dev/null || true
+          find ../_ci/Payload -name "embedded.mobileprovision" -delete 2>/dev/null || true
+          cd ../_ci
+          zip -qry "${{ matrix.ipa }}" Payload
+          du -h "${{ matrix.ipa }}"
+
+      - name: Verify ipa
+        run: python3 deploy/verify_ipa.py "_ci/${{ matrix.ipa }}"
+
+      - name: Upload ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipa-${{ matrix.target }}
+          path: _ci/${{ matrix.ipa }}
+          if-no-files-found: error

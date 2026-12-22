@@ -1,0 +1,75 @@
+name: Porsche911
+
+options:
+  bundleIdPrefix: com.demo
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  developmentLanguage: zh-Hans
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    CLANG_ENABLE_MODULES: YES
+
+targets:
+  Porsche911:
+    type: application
+    platform: iOS
+    sources:
+      - path: Porsche911
+        excludes:
+          - "Info.plist"
+      - path: ../911
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.porsche.demo.p911
+        PRODUCT_NAME: Porsche911
+        INFOPLIST_FILE: Porsche911/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+        PROVISIONING_PROFILE_SPECIFIER: "$(sigh_app)"
+    dependencies:
+      - target: Porsche911Widget
+        embed: true
+        codeSign: true
+
+  Porsche911Widget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Porsche911Widget
+        excludes:
+          - "Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.porsche.demo.p911.widget
+        PRODUCT_NAME: Porsche911Widget
+        INFOPLIST_FILE: Porsche911Widget/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+        PROVISIONING_PROFILE_SPECIFIER: "$(sigh_widget)"
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+
+schemes:
+  Porsche911:
+    build:
+      targets:
+        Porsche911: all
+    run:
+      config: Debug
+    archive:
+      config: Release

@@ -1,0 +1,75 @@
+name: PorscheCayenne
+
+options:
+  bundleIdPrefix: com.demo
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  developmentLanguage: zh-Hans
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    CLANG_ENABLE_MODULES: YES
+
+targets:
+  PorscheCayenne:
+    type: application
+    platform: iOS
+    sources:
+      - path: PorscheCayenne
+        excludes:
+          - "Info.plist"
+      - path: ../cayenne
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.porsche.demo.cayenne
+        PRODUCT_NAME: PorscheCayenne
+        INFOPLIST_FILE: PorscheCayenne/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+        PROVISIONING_PROFILE_SPECIFIER: "$(sigh_app)"
+    dependencies:
+      - target: PorscheCayenneWidget
+        embed: true
+        codeSign: true
+
+  PorscheCayenneWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PorscheCayenneWidget
+        excludes:
+          - "Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.porsche.demo.cayenne.widget
+        PRODUCT_NAME: PorscheCayenneWidget
+        INFOPLIST_FILE: PorscheCayenneWidget/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+        PROVISIONING_PROFILE_SPECIFIER: "$(sigh_widget)"
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+
+schemes:
+  PorscheCayenne:
+    build:
+      targets:
+        PorscheCayenne: all
+    run:
+      config: Debug
+    archive:
+      config: Release

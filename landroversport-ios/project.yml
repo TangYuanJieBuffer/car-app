@@ -1,0 +1,75 @@
+name: LandRoverSport
+
+options:
+  bundleIdPrefix: com.demo
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  developmentLanguage: zh-Hans
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    CLANG_ENABLE_MODULES: YES
+
+targets:
+  LandRoverSport:
+    type: application
+    platform: iOS
+    sources:
+      - path: LandRoverSport
+        excludes:
+          - "Info.plist"
+      - path: ../landroversport
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.landrover.demo.lrsport
+        PRODUCT_NAME: LandRoverSport
+        INFOPLIST_FILE: LandRoverSport/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+        PROVISIONING_PROFILE_SPECIFIER: "$(sigh_app)"
+    dependencies:
+      - target: LandRoverSportWidget
+        embed: true
+        codeSign: true
+
+  LandRoverSportWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: LandRoverSportWidget
+        excludes:
+          - "Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.landrover.demo.lrsport.widget
+        PRODUCT_NAME: LandRoverSportWidget
+        INFOPLIST_FILE: LandRoverSportWidget/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+        PROVISIONING_PROFILE_SPECIFIER: "$(sigh_widget)"
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+
+schemes:
+  LandRoverSport:
+    build:
+      targets:
+        LandRoverSport: all
+    run:
+      config: Debug
+    archive:
+      config: Release

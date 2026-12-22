@@ -1,0 +1,75 @@
+name: Defender
+
+options:
+  bundleIdPrefix: com.demo
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  developmentLanguage: zh-Hans
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    CLANG_ENABLE_MODULES: YES
+
+targets:
+  Defender:
+    type: application
+    platform: iOS
+    sources:
+      - path: Defender
+        excludes:
+          - "Info.plist"
+      - path: ../defender
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.landrover.demo.defender
+        PRODUCT_NAME: Defender
+        INFOPLIST_FILE: Defender/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+        PROVISIONING_PROFILE_SPECIFIER: "$(sigh_app)"
+    dependencies:
+      - target: DefenderWidget
+        embed: true
+        codeSign: true
+
+  DefenderWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: DefenderWidget
+        excludes:
+          - "Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.landrover.demo.defender.widget
+        PRODUCT_NAME: DefenderWidget
+        INFOPLIST_FILE: DefenderWidget/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+        PROVISIONING_PROFILE_SPECIFIER: "$(sigh_widget)"
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+
+schemes:
+  Defender:
+    build:
+      targets:
+        Defender: all
+    run:
+      config: Debug
+    archive:
+      config: Release

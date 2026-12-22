@@ -22,7 +22,6 @@ import struct
 import sys
 import zipfile
 
-WEB_DIR = "benz-E300l-andr"
 BLOCKERS = []
 WARNINGS = []
 
@@ -140,11 +139,13 @@ def main(path):
         print("  内嵌扩展     %s" % ", ".join(sorted(exts)))
         warn("多数手机端签名工具不会给 .appex 单独签名，装好后小组件可能空白，属正常现象")
 
-    # 前端资源
-    has_web = any(n.startswith(prefix + WEB_DIR + "/") for n in names)
-    print("  前端资源     %s" % ("已包含 " + WEB_DIR if has_web else "缺失！App 会白屏"))
-    if not has_web:
-        bad("包内缺 %s 目录，启动后必定白屏" % WEB_DIR)
+    # 前端资源：自动识别所有车型的内嵌网页目录（含 index.html 的顶层目录）
+    web_dirs = sorted({n[len(prefix):].split("/")[0] for n in names
+                       if n.startswith(prefix) and n.count("/") >= 2
+                       and n.endswith("/index.html")})
+    print("  前端资源     %s" % (", ".join(web_dirs) if web_dirs else "缺失！App 会白屏"))
+    if not web_dirs:
+        bad("包内缺内嵌网页目录（找不到 index.html），启动后必定白屏")
 
     # 架构
     if exe:
