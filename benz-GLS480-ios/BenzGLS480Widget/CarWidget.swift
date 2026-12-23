@@ -49,12 +49,12 @@ struct CarWidgetView: View {
                         .frame(width: w, height: h)
                 }
                 // 「同步于」时间：底图已擦除固定旧日期，按 entry.date 动态渲染到原位置
+                // 原图时间在 902x410 底图上宽 299px / 距右 45px；缩至 9.2pt 并显式缩进，避免溢出右边框
                 Text(syncLabel(entry.date))
-                    .font(.system(size: 12.5 * s, weight: .light))
+                    .font(.system(size: 9.2 * s, weight: .light))
                     .foregroundColor(Color.white.opacity(0.62))
-                    .frame(width: w, alignment: .trailing)
-                    .padding(.trailing, 14 * s)
-                    .offset(y: h * 0.712 - 7 * s)
+                    .frame(width: w - 33 * s, alignment: .trailing)
+                    .offset(x: 16.5 * s, y: h * 0.712 - 7 * s)
             }
         }
     }
