@@ -2,6 +2,10 @@ name: Benz 3 models unsigned
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - batch-build
+
 
 permissions:
   contents: write
