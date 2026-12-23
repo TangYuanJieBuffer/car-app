@@ -1,0 +1,76 @@
+name: Benz 3 models unsigned
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build 3 benz models serially
+        run: |
+          set -o pipefail
+          mkdir -p _ci _out /tmp/benz-ipas
+          LIST="benz-S480-ios|BenzS480|BenzS480-unsigned.ipa
+          benz-GLS480-ios|BenzGLS480|BenzGLS480-unsigned.ipa
+          benz-GLE450-ios|BenzGLE450|BenzGLE450-unsigned.ipa"
+          echo "$LIST" | while IFS='|' read -r dir target ipa; do
+            [ -z "$dir" ] && continue
+            echo "===== BUILD $target ====="
+            ( cd "$dir" && xcodegen generate )
+            ( cd "$dir" && xcodebuild \
+                -project ${target}.xcodeproj -scheme ${target} \
+                -configuration Release -sdk iphoneos \
+                -destination 'generic/platform=iOS' \
+                -derivedDataPath ../_ci/dd-${target} \
+                CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+                build 2>&1 | tee ../_ci/${target}.build.log )
+            APP=$(find _ci/dd-${target}/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+            rm -rf _ci/Payload && mkdir -p _ci/Payload
+            cp -R "$APP" _ci/Payload/
+            find _ci/Payload -type d -name "_CodeSignature" -prune -exec rm -rf {} + 2>/dev/null || true
+            find _ci/Payload -type d -name "SC_Info" -prune -exec rm -rf {} + 2>/dev/null || true
+            find _ci/Payload -name "CodeResources" -delete 2>/dev/null || true
+            find _ci/Payload -name "embedded.mobileprovision" -delete 2>/dev/null || true
+            python3 - "$dir/$target/Info.plist" <<'PY'
+          import plistlib, sys
+          p = sys.argv[1]
+          with open(p, 'rb') as f: d = plistlib.load(f)
+          d['CFBundleDisplayName'] = '梅赛德斯-奔驰'
+          with open(p, 'wb') as f: plistlib.dump(d, f, sort_keys=True)
+          PY
+            ( cd _ci && zip -qry "../_out/$ipa" Payload )
+            python3 deploy/verify_ipa.py "_out/$ipa" || true
+            cp "_out/$ipa" "/tmp/benz-ipas/$ipa"
+            du -h "/tmp/benz-ipas/$ipa"
+          done
+          echo "===== ALL BUILT ====="
+          ls -la /tmp/benz-ipas/
+
+      - name: Publish each ipa to its own branch
+        run: |
+          set -e
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          for ipa in /tmp/benz-ipas/*.ipa; do
+            name=$(basename "$ipa")
+            target=$(echo "$name" | sed 's/-unsigned.ipa//')
+            git checkout --orphan "ipa-pub-${target}"
+            git rm -rf . >/dev/null 2>&1 || true
+            cp "$ipa" .
+            git add -f "$name"
+            git commit -m "publish $name"
+            git push -f origin "HEAD:refs/heads/ipa-pub-${target}"
+            git checkout -f batch-build
+          done

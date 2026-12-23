@@ -114,6 +114,20 @@ jobs:
           path: _ci/*.ipa
           if-no-files-found: warn
 
+      - name: Publish ipa to branch
+        run: |
+          set -e
+          mkdir -p /tmp/ipa-pub
+          cp _ci/*.ipa /tmp/ipa-pub/
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git checkout --orphan ipa-pub-e300
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/ipa-pub/*.ipa .
+          git add -f *.ipa
+          git commit -m "publish BenzE300L ipa"
+          git push -f origin HEAD:refs/heads/ipa-pub-e300
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
@@ -543,6 +557,20 @@ jobs:
           name: ipa-${{ matrix.target }}
           path: _ci/${{ matrix.ipa }}
           if-no-files-found: error
+
+      - name: Publish ipa to branch
+        run: |
+          set -e
+          mkdir -p /tmp/ipa-pub
+          cp "_ci/${{ matrix.ipa }}" /tmp/ipa-pub/
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git checkout --orphan "ipa-pub-${{ matrix.target }}"
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/ipa-pub/*.ipa .
+          git add -f *.ipa
+          git commit -m "publish ${{ matrix.ipa }}"
+          git push -f origin "HEAD:refs/heads/ipa-pub-${{ matrix.target }}"
 
   # ============================================================
   # 串行构建全部 9 个车型（mode=serial）：单 job 循环，避免 matrix 排队超时被取消
