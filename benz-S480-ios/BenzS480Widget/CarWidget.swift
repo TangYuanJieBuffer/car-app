@@ -7,14 +7,31 @@ private func wImage(_ name: String) -> Image {
     return Image(name)
 }
 
+// 底图已擦除写死的旧日期，时间由 entry.date 动态渲染，每分钟自动走
 struct CarEntry: TimelineEntry { let date: Date }
+
+private func syncLabel(_ date: Date) -> String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "zh_CN")
+    f.dateFormat = "yyyy/MM/dd - HH:mm"
+    return "同步于 " + f.string(from: date)
+}
 
 struct CarProvider: TimelineProvider {
     func placeholder(in context: Context) -> CarEntry { CarEntry(date: Date()) }
     func getSnapshot(in context: Context, completion: @escaping (CarEntry) -> Void) { completion(CarEntry(date: Date())) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<CarEntry>) -> Void) {
-        let next = Calendar.current.date(byAdding: .minute, value: 30, to: Date()) ?? Date()
-        completion(Timeline(entries: [CarEntry(date: Date())], policy: .after(next)))
+        let now = Date()
+        let cal = Calendar.current
+        // 预生成未来 60 分钟每分钟一条，时间自动更新；到期后系统再请求新时间线
+        var entries: [CarEntry] = []
+        var cur = cal.date(bySetting: .second, value: 0, of: now) ?? now
+        if cur < now { cur = cal.date(byAdding: .minute, value: 1, to: cur) ?? now }
+        for _ in 0..<60 {
+            entries.append(CarEntry(date: cur))
+            cur = cal.date(byAdding: .minute, value: 1, to: cur) ?? cur
+        }
+        completion(Timeline(entries: entries, policy: .after(cur)))
     }
 }
 
@@ -22,11 +39,22 @@ struct CarWidgetView: View {
     var entry: CarEntry
     var body: some View {
         GeometryReader { geo in
-            // preview 图就是安卓组件渲染成品，铺满即 1:1；整块透明热区点回 App
-            Link(destination: URL(string: "s480demo://")!) {
-                wImage("widget_bg")
-                    .resizable()
-                    .frame(width: geo.size.width, height: geo.size.height)
+            let w = geo.size.width
+            let h = geo.size.height
+            let s = w / 338.0
+            ZStack(alignment: .topLeading) {
+                Link(destination: URL(string: "s480demo://")!) {
+                    wImage("widget_bg")
+                        .resizable()
+                        .frame(width: w, height: h)
+                }
+                // 「同步于」时间：底图已擦除固定旧日期，按 entry.date 动态渲染到原位置
+                Text(syncLabel(entry.date))
+                    .font(.system(size: 12.5 * s, weight: .light))
+                    .foregroundColor(Color.white.opacity(0.62))
+                    .frame(width: w, alignment: .trailing)
+                    .padding(.trailing, 14 * s)
+                    .offset(y: h * 0.712 - 7 * s)
             }
         }
     }

@@ -10,13 +10,23 @@
     // file:// 仅用于本地预览与截图（APK 内页面一律走 https://app.local）
     if (location.protocol === 'file:') return;
     function norm(s) { return String(s || '').toUpperCase().replace(/[\s\-_·.]+/g, ''); }
+    /* WebClip / Safari 下 ITP 会清 localStorage，用同源 cookie 兜底 */
+    function fromCookie() {
+      try {
+        var m = document.cookie.match(/(?:^|;\s*)benz_act=([^;]*)/);
+        if (!m) return null;
+        var c = JSON.parse(decodeURIComponent(m[1]));
+        return c && typeof c === 'object' ? c : null;
+      } catch (e) { return null; }
+    }
     /* 兼容两种写入形态：显式 activated:true，或旧版只写了 {model, code} */
     function ready() {
-      try {
-        var a = JSON.parse(localStorage.getItem(KEY) || 'null');
-        if (!a || norm(a.model) !== norm(MODEL)) return false;
-        return a.activated === true || !!a.code;
-      } catch (e) { return false; }
+      var a = null;
+      try { a = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { a = null; }
+      if (!a || norm(a.model) !== norm(MODEL)) a = fromCookie();
+      if (!a || norm(a.model) !== norm(MODEL)) return false;
+      if (a.expireAt && new Date(a.expireAt).getTime() < Date.now()) return false;
+      return a.activated === true || !!a.code;
     }
     function guard() {
       if (ready()) return true;
@@ -27,7 +37,8 @@
     guard();
     window.addEventListener('pageshow', function (e) { if (e.persisted) guard(); });
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) guard();
+      if (document.hidden) return;
+      setTimeout(function () { if (!document.hidden) guard(); }, 500);
     });
   })();
   </script>
@@ -35,21 +46,33 @@
   /* 首帧即锁定缩放比：用上一页算好的比例，跨页切换时底栏不出现任何一帧偏差 */
   (function () {
     function vh() {
-      return (window.visualViewport && window.visualViewport.height) ||
-             document.documentElement.clientHeight || window.innerHeight || 926;
+      var vv = (window.visualViewport && window.visualViewport.height) || 0;
+      var ih = window.innerHeight || 0;
+      var ch = document.documentElement.clientHeight || 0;
+      var sh = (window.screen && window.screen.height) || 0;
+      if (sh > 0 && ih > 0 && sh > ih * 1.35) sh = 0;   // 安卓 WebView 可能返回物理像素，忽略
+      var std = (window.navigator.standalone === true) ||
+                !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      // 桌面图标（WebClip）是无工具栏全屏：按整屏高度取比例，画布才能满宽、两侧不露白
+      if (std) return Math.max(vv, ih, ch, sh) || 926;
+      return Math.max(vv, ih, ch) || 926;
     }
+    /* 手机端一律按「宽度」定比例：428×926 与主流 iPhone 宽高比几乎一致（0.462），
+       按宽缩放才能满宽铺满，左右绝不会露出底色；高度不足的那一点交给 --gap 渐变兜底。 */
     function calc(h) {
-      return window.innerWidth >= 600
-        ? Math.min(1, window.innerWidth / 428, h / 926)
-        : h / 926;
+      var w = window.innerWidth || 428;
+      return w >= 600 ? Math.min(1, w / 428, h / 926) : w / 428;
     }
     var hit = 0;
     try { hit = parseFloat(sessionStorage.getItem('__frameS')) || 0; } catch (e) { hit = 0; }
     var real = calc(vh());
     var use = (hit > 0.2 && Math.abs(hit - real) < 0.02) ? hit : real;
+    /* 画布固定 926 逻辑高：按宽缩放后，iPhone 上 926×W/428 正好等于整屏高度，
+       底栏落在屏幕底部；不随 innerHeight 变化，避免底部锚定的元素错位。 */
+    var hh = vh();
     var st = document.documentElement.style;
     st.setProperty('--s', use);
-    st.setProperty('--gap', Math.max(0, vh() - 926 * use) + 'px');
+    st.setProperty('--gap', Math.max(0, hh - 926 * use) + 'px');
     window.__vwH = vh;
     window.__fitCalc = function () {
       var h = vh(), v = calc(h), s2 = document.documentElement.style;
@@ -61,6 +84,13 @@
   })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <!-- 装成桌面图标（WebClip）后：状态栏透明叠在 hero 深色背景上（白色时间/信号），不再出现白底条；
+       页面画布满屏铺到顶，底部导航回到屏幕底部，Home 指示条不再压住图标 -->
+  <meta name="theme-color" content="#11151c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="车控" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>E 300 L 豪华型轿车</title>
   <link rel="stylesheet" href="assets/fonts/fonts.css" />
   <style>
@@ -118,6 +148,9 @@
       height: 0;
       z-index: 15;
       pointer-events: none;
+      /* WebClip 透明状态栏：页面满屏铺到顶后，顶栏三个按钮按安全区下移，落在时间/灵动岛下方；
+         普通浏览器与 APK 内 env() 为 0，位移为 0，1:1 位置不变 */
+      transform: translateY(max(0px, calc(env(safe-area-inset-top, 0px) - 24px)));
     }
 
     .nav-btn {
@@ -148,6 +181,17 @@
       height: 462px;
       z-index: 1;
       overflow: hidden;
+      /* 状态栏 / 灵动岛避让：设计稿是照 428 屏量的（车型名在 79.9px），
+         刘海与灵动岛机型状态栏更高，顶部三行会贴到通知栏上。
+         这里把「车型名 / 续航 / 油量」整体下移，让车型名始终落在安全区下方 44px；
+         背景图与车不动，桌面浏览器 env() 为 0，位置与原来一模一样。 */
+      --lift: max(0px, calc(env(safe-area-inset-top, 0px) + 44px - 79.9px));
+    }
+    /* iOS 27 WebClip：视口在状态栏下方，系统"滚动边缘"模糊带约占视口顶部 24~28pt；
+       顶栏图标与标题三行由 fit() 按 --ios-shift / --ios-lift 下移到刚越过模糊线（状态栏下沿 + 24px），
+       不再紧贴视口顶（会发虚）。数值随机型 crop 自适应。 */
+    html.ios-lb .hero {
+      --lift: var(--ios-lift, 0px);
     }
 
     .hero-bg {
@@ -173,62 +217,70 @@
     .model-name {
       position: absolute;
       z-index: 4;
-      top: 79.9px;
-      left: 15.1px;
+      top: calc(83.9px + var(--lift, 0px));
+      left: 19.5px;
       font-family: "Noto Sans SC", sans-serif;
-      font-size: 32.6px;
-      line-height: 38px;
-      font-weight: 347;
+      font-size: 31px;
+      line-height: 34px;
+      font-weight: 300;
       letter-spacing: 0;
       color: #fff;
       white-space: nowrap;
     }
 
-    /* 拉丁部分：参考图为窄体无衬线，字距较宽，横向压缩到 83.2px 宽 */
+    /* 拉丁部分：参考图为窄衬线细体，宽约 76px、高约 20px */
     .model-name .lat {
       display: inline-block;
-      font-size: 30px;
-      font-weight: 245;
-      letter-spacing: -0.75px;
-      word-spacing: -0.4px;
+      font-family: "Noto Serif SC", Georgia, "Times New Roman", serif;
+      font-size: 27.5px;
+      font-weight: 100;
+      letter-spacing: -0.3px;
+      word-spacing: -0.5px;
+      transform: scaleX(0.87);
+      transform-origin: left center;
     }
 
     .model-name .cjk {
       display: inline-block;
-      margin-left: 7px;
-      letter-spacing: -0.2px;
+      margin-left: -4px;
+      letter-spacing: 0.1px;
+      font-weight: 330;
+      transform: scaleX(1.03);
+      transform-origin: left center;
     }
 
     .range-row {
       position: absolute;
       z-index: 4;
-      top: 136.5px;
-      left: 16.5px;
+      top: calc(137.5px + var(--lift, 0px));
+      left: 19.5px;
       display: flex;
       align-items: baseline;
-      gap: 6.2px;
+      gap: 7px;
       color: #fff;
     }
 
     .range-num {
-      font-size: 26px;
-      line-height: 30px;
+      font-size: 24.5px;
+      line-height: 28px;
       font-weight: 700;
       letter-spacing: -0.1px;
       color: #fff;
+      transform: scaleX(0.98);
+      transform-origin: left center;
     }
 
     .range-unit {
-      font-size: 17.5px;
-      line-height: 20px;
-      font-weight: 330;
-      letter-spacing: 0;
+      font-size: 16px;
+      line-height: 18px;
+      font-weight: 250;
+      letter-spacing: 0.6px;
     }
 
     .fuel {
       position: absolute;
       z-index: 4;
-      top: 179.5px;
+      top: calc(179.5px + var(--lift, 0px));
       left: 17.4px;
       width: 179.1px;
     }
@@ -253,10 +305,10 @@
       display: flex;
       align-items: center;
       gap: 10.3px;
-      margin-top: 9.6px;
+      margin-top: 7.6px;
       color: #fff;
-      font-size: 15.5px;
-      font-weight: 400;
+      font-size: 15px;
+      font-weight: 300;
       line-height: 1;
       letter-spacing: 0;
       transform-origin: left center;
@@ -341,7 +393,7 @@
       right: 0;
       bottom: var(--nav-h);
       overflow: hidden;
-      padding: 65px 18.6px 0;
+      padding: 8px 18.6px 0;
       background: linear-gradient(180deg,
         #d2d5e5 0%,
         #dce0ec 10%,
@@ -351,6 +403,40 @@
         #ffffff 64%,
         #ffffff 100%);
     }
+
+
+    /* 车窗 / 解锁状态提示条：固定占位，切换状态不移动下方内容 */
+    .status-slot { height: 65px; }
+
+    .status-toast {
+      width: 100%;
+      height: 45px;
+      margin: 0;
+      padding: 0 15px;
+      border: 0;
+      border-radius: 16px;
+      background: #fff;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 2px 6px rgba(52, 62, 86, 0.05);
+      font-family: inherit;
+      color: #1b1d22;
+      cursor: pointer;
+    }
+    .content.toast-window .window-toast,
+    .content.toast-lock .lock-toast { display: flex; }
+    .content.toast-window.toast-lock .lock-toast { display: none; }
+    .status-toast .wt-ic { flex: 0 0 auto; }
+    .status-toast .wt-text {
+      font-size: 15px;
+      line-height: 17px;
+      font-weight: 400;
+      letter-spacing: 0.1px;
+      color: #1b1d22;
+      white-space: nowrap;
+    }
+    .status-toast .wt-arrow { margin-left: auto; flex: 0 0 auto; }
 
     .section-head {
       height: 16px;
@@ -450,7 +536,40 @@
       pointer-events: none;
     }
 
-    .remote-card svg { display: block; }
+    .remote-card svg { display: block; position: relative; z-index: 2; transition: transform .12s ease; }
+
+    /* 激活态（按下后）：底部横条变红（参考截图取色 #E74B4C），
+       卡片底部内一片向上渐隐的红色光晕 */
+    .remote-card.on::after {
+      background: linear-gradient(180deg,
+        #f25a55 0%,
+        #ec4c4b 42%,
+        #e64544 100%);
+    }
+    .remote-card::before {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 0;
+      height: 26px;
+      background: radial-gradient(ellipse 50% 100% at 50% 100%,
+        rgba(231, 76, 78, 0.30) 0%,
+        rgba(231, 76, 78, 0.21) 26%,
+        rgba(231, 76, 78, 0.10) 52%,
+        rgba(231, 76, 78, 0.03) 78%,
+        rgba(231, 76, 78, 0) 100%);
+      opacity: 0;
+      transition: opacity .2s ease;
+      pointer-events: none;
+    }
+    .remote-card.on::before { opacity: 1; }
+    .remote-card:active svg { transform: scale(.94); }
+
+    /* 解锁按钮：锁止态=闭锁图标，解锁态=开锁图标（参考截图 1:1） */
+    .remote-card .rc-open { display: none; }
+    .remote-card.on .rc-open { display: block; }
+    .remote-card.on .rc-shut { display: none; }
 
     .remote-feature {
       width: 100%;
@@ -791,10 +910,9 @@
       height: 19.88px;
     }
 
-    .eye-ic { display: block; }
-    .eye-ic.eye-on { display: none; }
-    .privacy-card.map-on .eye-ic.eye-off { display: none; }
-    .privacy-card.map-on .eye-ic.eye-on { display: block; }
+    /* 底图 map-widget.jpg 已抹掉画死的静态眼睛，这里只保留 HTML 一只可点击的眼睛图标 */
+    .eye-ic { display: none; }
+    .eye-ic.eye-on { display: block; }
 
     .privacy-card.map-on .map-wrap { pointer-events: auto; }
     .privacy-card { cursor: pointer; }
@@ -1106,6 +1224,23 @@
       cursor: pointer;
     }
 
+    /* ---------- 16:9 一类宽屏手机（iPhone 6/7/8/SE、Plus）：按宽等比缩放后，画布比屏幕高约 18%。
+       这里不压扁、不裁切，保持设计原比例：整页可上下滚动，滑到底就是底栏与下半部分内容。
+       圆角全面屏宽高比 ≈0.462（926 逻辑高正好等于整屏），不命中此查询，行为与原来完全一致。 ---------- */
+    @media (max-width: 599px) and (min-aspect-ratio: 463/1000) {
+      html {
+        height: auto;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
+      }
+      /* 不在这里裁切画布：交给页面滚动。用 html body 提高优先级，
+         覆盖文件后面 max-width:599px 里那条 body{overflow:hidden}。 */
+      html body {
+        overflow: visible;
+      }
+    }
+
     /* ---------- floating tab bar：5 项胶囊（参考图 432x99 实测 1:1） ---------- */
     .tabbar {
       position: absolute;
@@ -1175,6 +1310,13 @@
       display: block;
       margin: 0 !important;
       pointer-events: none;
+    }
+    .tab .ico .tab-ic {
+      display: block;
+      margin: 0 !important;
+      pointer-events: none;
+      object-fit: contain;
+      -webkit-user-drag: none;
     }
 
     .tab .lbl {
@@ -1260,8 +1402,25 @@
     }
     .boot.done { display: none; }
   </style>
+<style>
+  /* iOS 27 桌面图标（WebClip）状态栏色带：系统在网页视口上方画一条不透明色带，颜色取自页面顶部。
+     色带与页面顶边同色（页面首行颜色），视觉上与页面连成一体；仅 WebClip 对应模式下显示，APK/浏览器不显示。 */
+  .ios-sb-band { display: none; }
+  html.ios-lb .ios-sb-band {
+    display: block; position: fixed; left: 0; top: 0; width: 100%; height: 18px;
+    background-color: rgb(48, 54, 82); z-index: 2147483647; pointer-events: none;
+  }
+  html.ios-lb { height: 100%; overflow: hidden; background-color: rgb(48, 54, 82); }
+  html.ios-lb body { overflow: hidden; background-color: rgb(48, 54, 82); }
+  /* 视口已在状态栏下方：画布上移后，顶栏按钮按「状态栏高度 - 24」下移，
+     回到紧贴状态栏下沿约 4px 的位置（与旧版透明状态栏下的位置一致） */
+  html.ios-lb .top-actions {
+    transform: translateY(var(--ios-shift, 0px));
+  }
+</style>
 </head>
 <body>
+  <div class="ios-sb-band" aria-hidden="true"></div>
   <!-- 开屏（冷启动 3s，黑底白星） -->
   <div class="boot" id="boot" aria-hidden="true">
     <img src="assets/splash-star.svg" alt="" draggable="false" />
@@ -1385,6 +1544,32 @@
 
     <!-- content -->
     <main class="content">
+      <div class="status-slot">
+      <button class="status-toast window-toast" type="button" aria-label="车窗 已开启">
+        <svg class="wt-ic" width="17" height="13" viewBox="0 0 44 30" aria-hidden="true">
+          <path d="M2 17.5 L13 4.5 C14 3.2 15.5 2.6 17 2.6 H39.5 C41.4 2.6 42.6 3.9 42.6 5.8 V24.5 C42.6 26.4 41.4 27.6 39.5 27.6 H6.2 C3.8 27.6 2.2 25.8 2 23.4 Z" fill="#e31824"/>
+          <path d="M7 16.2 L15.4 6.8 C16 6 17 5.6 18.2 5.6 H39.6 V16.2 Z" fill="#fff"/>
+        </svg>
+        <span class="wt-text">车窗 <span class="wt-state">已开启</span></span>
+        <svg class="wt-arrow" width="8" height="13" viewBox="0 0 9 15" aria-hidden="true">
+          <path d="M1.5 1.5 L7.5 7.5 L1.5 13.5" fill="none" stroke="#1b1d22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <button class="status-toast lock-toast" type="button" aria-label="车辆 已解锁">
+        <svg class="wt-ic" width="14" height="16" viewBox="0 0 24 26" aria-hidden="true">
+          <path d="M7.5 11.5 V7.4 C7.5 4.5 9.7 2.2 12.4 2.2 C14.7 2.2 16.6 3.7 17.1 5.8" fill="none" stroke="#e31824" stroke-width="2.6" stroke-linecap="round"/>
+          <rect x="3" y="10.5" width="18" height="13.3" rx="3.2" fill="#e31824"/>
+          <circle cx="12" cy="16.2" r="1.7" fill="#fff"/>
+          <rect x="11.2" y="17.2" width="1.6" height="3.4" rx="0.8" fill="#fff"/>
+        </svg>
+        <span class="wt-text">车辆 <span class="wt-state">已解锁</span></span>
+        <svg class="wt-arrow" width="8" height="13" viewBox="0 0 9 15" aria-hidden="true">
+          <path d="M1.5 1.5 L7.5 7.5 L1.5 13.5" fill="none" stroke="#1b1d22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      </div>
+
       <div class="section-head">
         <h2>远程控车</h2>
         <button class="link" type="button">自定义</button>
@@ -1392,28 +1577,48 @@
 
       <div class="remote-grid">
         <div class="remote-item">
-          <button class="remote-card lock" type="button" aria-label="已锁定">
-          <svg class="rc-ic" width="17.8" height="24.2" viewBox="0 0 45 61" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.19,20.00L8.00,19.71L21.00,19.46L37.00,19.76L42.00,20.69L43.72,22.00L44.44,23.00L44.58,25.00L44.58,30.00L44.28,42.00L43.67,47.00L43.37,51.00L42.43,55.00L41.41,57.00L40.00,58.41L39.00,59.15L36.00,60.14L35.00,60.30L11.00,60.41L8.00,60.06L6.00,59.41L4.00,58.15L2.94,57.00L2.39,56.00L1.65,54.00L0.68,48.00L-0.33,36.00L-0.58,25.00L-0.49,24.00L-0.19,23.00L0.49,22.00L1.00,21.54L2.00,20.87L3.00,20.52ZM8.59,0.00L10.00,-0.36L12.00,-0.52L32.00,-0.54L35.00,-0.35L39.00,0.67L41.00,1.95L42.00,3.06L42.49,4.00L43.25,6.00L44.05,10.00L44.40,13.00L44.34,14.00L44.00,14.43L43.00,14.69L39.00,14.58L38.52,14.00L38.35,12.00L37.34,7.00L36.78,6.00L36.00,5.40L33.00,4.91L29.00,4.67L17.00,4.59L13.00,4.76L11.12,5.00L9.00,5.38L8.00,5.80L7.54,7.00L6.80,10.00L6.43,14.00L6.00,14.48L5.00,14.59L2.00,14.61L1.00,14.40L0.61,14.00L0.53,13.00L0.90,10.00L1.70,6.00L2.74,3.00L4.00,1.66L6.00,0.57ZM19.73,33.00L20.00,32.81L21.00,32.70L24.00,32.76L25.00,33.41L25.54,34.00L25.65,36.00L25.05,42.00L24.70,43.00L24.00,44.16L23.00,44.49L21.00,44.46L20.04,44.00L19.45,43.00L18.71,39.00L18.43,35.00L18.63,34.00Z"/></svg>
+          <button class="remote-card lock" type="button" aria-label="已锁定" aria-pressed="false">
+          <svg class="rc-ic rc-shut" width="17.8" height="24.2" viewBox="0 0 45 61" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.19,20.00L8.00,19.71L21.00,19.46L37.00,19.76L42.00,20.69L43.72,22.00L44.44,23.00L44.58,25.00L44.58,30.00L44.28,42.00L43.67,47.00L43.37,51.00L42.43,55.00L41.41,57.00L40.00,58.41L39.00,59.15L36.00,60.14L35.00,60.30L11.00,60.41L8.00,60.06L6.00,59.41L4.00,58.15L2.94,57.00L2.39,56.00L1.65,54.00L0.68,48.00L-0.33,36.00L-0.58,25.00L-0.49,24.00L-0.19,23.00L0.49,22.00L1.00,21.54L2.00,20.87L3.00,20.52ZM8.59,0.00L10.00,-0.36L12.00,-0.52L32.00,-0.54L35.00,-0.35L39.00,0.67L41.00,1.95L42.00,3.06L42.49,4.00L43.25,6.00L44.05,10.00L44.40,13.00L44.34,14.00L44.00,14.43L43.00,14.69L39.00,14.58L38.52,14.00L38.35,12.00L37.34,7.00L36.78,6.00L36.00,5.40L33.00,4.91L29.00,4.67L17.00,4.59L13.00,4.76L11.12,5.00L9.00,5.38L8.00,5.80L7.54,7.00L6.80,10.00L6.43,14.00L6.00,14.48L5.00,14.59L2.00,14.61L1.00,14.40L0.61,14.00L0.53,13.00L0.90,10.00L1.70,6.00L2.74,3.00L4.00,1.66L6.00,0.57ZM19.73,33.00L20.00,32.81L21.00,32.70L24.00,32.76L25.00,33.41L25.54,34.00L25.65,36.00L25.05,42.00L24.70,43.00L24.00,44.16L23.00,44.49L21.00,44.46L20.04,44.00L19.45,43.00L18.71,39.00L18.43,35.00L18.63,34.00Z"/></svg>
+          <svg class="rc-ic rc-open" width="17.6" height="28.6" viewBox="0 0 16 26" aria-hidden="true">
+            <path fill="currentColor" d="M1.6 13 H13.4 C14.3 13 15 13.7 15 14.7 V22.4 C15 24.4 13.6 26 11.8 26 H3.2 C1.4 26 0 24.4 0 22.4 V14.7 C0 13.7 0.7 13 1.6 13 Z"/>
+            <rect x="6.35" y="16.15" width="2" height="4.7" rx="1" fill="#fff"/>
+            <path fill="none" d="M13.9 13.6 V8.2 C13.9 6.6 13.3 5.4 11.9 4.6 L8.3 2.6 C7.3 2 6.4 1.4 5.5 1.2 C4.3 1 3.4 2 3.2 3.8" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
           </button>
           <span class="remote-label">已锁止</span>
         </div>
 
         <div class="remote-item">
-          <button class="remote-card trunk" type="button" aria-label="已关闭">
-          <svg class="rc-ic" width="33.3" height="24.2" viewBox="0 0 84 61" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M39.85,0.00L41.00,-0.50L46.00,-0.45L53.00,0.74L54.00,1.10L57.00,1.74L58.00,2.23L60.00,2.73L61.00,3.21L62.00,3.46L65.00,4.66L69.00,6.63L72.00,8.53L75.00,10.80L78.08,14.00L80.19,17.00L80.62,18.00L81.28,19.00L82.33,22.00L82.88,25.00L83.22,28.00L83.15,30.00L82.38,35.00L81.38,38.00L80.72,39.00L80.38,40.00L78.29,43.00L76.00,45.47L74.00,47.28L70.00,50.21L66.00,52.54L64.00,53.46L63.00,53.76L62.00,54.35L56.00,56.45L55.00,56.56L53.00,57.23L48.00,58.16L43.00,58.54L41.00,58.40L40.00,57.81L39.26,57.00L38.55,56.00L38.25,55.00L37.70,54.00L35.56,48.00L33.70,40.00L32.97,32.00L32.97,29.00L33.77,19.00L34.09,18.00L34.76,14.00L36.74,7.00L37.20,6.00L37.77,4.00L38.28,3.00L38.51,2.00ZM42.06,5.00L43.00,4.18L48.00,4.63L53.00,5.60L58.00,6.96L61.00,7.99L67.00,10.73L70.00,12.67L71.67,14.00L74.00,16.20L75.00,17.40L76.18,19.00L77.24,21.00L78.34,24.00L78.50,25.00L78.62,29.00L78.46,32.00L78.35,33.00L77.39,36.00L76.37,38.00L75.00,39.84L74.09,41.00L71.99,43.00L69.00,45.34L66.00,47.28L62.62,49.00L60.00,50.10L56.00,51.52L53.00,52.35L47.00,53.47L43.00,53.66L42.08,53.00L40.89,50.00L40.03,47.00L39.61,46.00L39.23,44.00L38.62,42.00L37.66,36.00L37.48,33.00L37.47,28.00L37.70,23.00L38.66,17.00L39.27,15.00L39.59,13.00ZM26.60,4.00L28.00,3.55L30.00,3.17L30.85,4.00L29.80,7.00L29.00,8.04L28.00,8.43L21.00,9.89L20.00,10.27L17.00,10.83L16.00,11.22L13.00,11.73L11.00,12.38L9.00,12.67L7.00,13.35L5.00,13.62L3.00,14.27L1.00,14.54L0.00,14.87L-0.51,14.00L-0.54,11.00L0.00,9.95ZM27.88,49.00L29.00,49.28L30.04,52.00L30.03,53.00L29.00,53.58L27.00,53.93L26.00,54.33L23.00,54.86L22.00,55.28L19.00,55.77L18.00,56.21L15.00,56.71L14.00,57.10L11.00,57.66L9.00,58.27L7.00,58.60L0.00,60.31L-0.31,60.00L-0.55,59.00L-0.53,56.00L0.00,55.43L3.00,54.66L5.00,54.33L7.00,53.67L9.00,53.39L15.00,51.86ZM23.71,16.00L26.00,15.38L27.00,15.33L27.50,16.00L27.00,19.00L26.00,20.22L23.00,20.76L21.00,21.40L19.00,21.71L17.00,22.35L15.00,22.66L13.00,23.28L11.00,23.59L8.00,24.43L7.00,24.49L4.00,25.37L2.00,25.66L0.00,26.29L-0.29,26.00L-0.55,25.00L-0.51,22.00L0.00,21.41L2.00,20.75L4.00,20.48L15.00,17.82ZM22.11,39.00L26.00,38.17L26.89,39.00L27.13,40.00L27.46,42.00L27.00,42.56L24.00,43.43L22.00,43.72L20.00,44.38L17.00,44.89L16.00,45.30L14.00,45.59L12.00,46.23L9.00,46.76L8.00,47.14L5.00,47.68L0.00,48.97L-0.54,48.00L-0.54,45.00L0.00,44.13L1.00,43.70L4.00,43.21L5.00,42.78L8.00,42.28L9.00,41.92L12.00,41.33L14.00,40.73ZM24.97,27.00L26.00,27.66L26.15,28.00L26.11,31.00L25.00,31.69L23.00,32.28L16.00,33.78L14.00,34.39L12.00,34.71L10.00,35.36L8.00,35.68L6.00,36.29L4.00,36.58L0.00,37.56L-0.45,37.00L-0.55,34.00L-0.39,33.00L0.00,32.60L2.00,32.32L4.00,31.70L6.00,31.39L8.00,30.77L10.00,30.45Z"/></svg>
+          <button class="remote-card trunk" type="button" aria-label="已关闭" aria-pressed="false">
+          <svg class="rc-ic" width="31" height="20" viewBox="0 0 50 32" aria-hidden="true">
+            <path d="M3 17.5 L17.5 4.5 C18.6 3.3 20 2.8 21.6 2.8 H45.5 C47.5 2.8 48.8 4.2 48.8 6.2 V26.8 C48.8 28.8 47.5 30.2 45.5 30.2 H7.5 C4.8 30.2 3 28.2 3 25.5 Z" fill="currentColor"/>
+            <path d="M8.5 15.5 L18.8 7 C19.4 6.4 20.2 6.2 21.2 6.2 H45.3 V15.5 Z" fill="#fff"/>
+          </svg>
           </button>
           <span class="remote-label">已关闭</span>
         </div>
 
         <div class="remote-item">
-          <button class="remote-card book" type="button" aria-label="已关闭">
-          <svg class="rc-ic" width="36.1" height="16.2" viewBox="0 0 91 41" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M-0.61,0.00L0.00,-0.61L1.00,-0.49L1.53,0.00L3.00,2.29L5.00,4.85L7.20,7.00L10.00,9.04L15.00,12.10L16.00,12.46L17.00,13.05L21.00,14.26L26.00,14.46L82.00,14.47L83.00,14.49L84.00,15.10L88.00,12.44L89.00,12.40L90.00,13.09L90.61,14.00L90.62,22.00L90.47,23.00L90.00,23.51L89.00,23.93L88.00,23.81L87.00,23.37L85.00,21.73L84.00,21.65L83.00,22.12L78.00,22.15L77.00,22.82L76.99,23.00L78.36,25.00L78.73,26.00L79.23,29.00L79.18,31.00L78.45,34.00L77.15,36.00L76.00,37.28L75.00,38.12L73.00,39.41L71.00,40.17L70.00,40.37L36.00,40.41L33.00,40.18L31.00,39.44L29.00,38.48L27.00,36.70L25.52,35.00L24.56,33.00L24.40,30.00L24.62,27.00L25.42,25.00L26.54,23.00L26.00,22.15L20.00,22.82L17.00,23.81L16.00,24.44L15.00,24.72L14.00,25.42L13.00,25.77L10.00,27.67L6.00,30.83L3.00,34.33L1.33,37.00L1.00,37.38L0.00,37.71L-0.55,37.00L-0.64,36.00ZM32.40,24.00L33.00,23.66L35.00,23.26L36.00,23.22L67.00,23.17L69.00,23.43L70.00,23.62L70.90,24.00L72.00,24.76L73.16,26.00L74.03,28.00L74.18,29.00L74.05,31.00L73.18,33.00L72.36,34.00L71.24,35.00L69.00,35.86L68.00,36.05L35.00,36.02L32.03,35.00L30.85,34.00L30.00,32.86L29.60,32.00L29.21,30.00L29.61,27.00L31.00,25.04Z"/></svg>
+          <button class="remote-card book" type="button" aria-label="已关闭" aria-pressed="false">
+          <svg class="rc-ic" width="16.5" height="22.5" viewBox="0 0 16 22" aria-hidden="true">
+            <rect x="1.15" y="1.15" width="13.7" height="19.7" rx="1.9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <g stroke="currentColor" stroke-width="0.95" stroke-linecap="round">
+              <line x1="3.5" y1="4.2" x2="12.5" y2="4.2"/>
+              <line x1="3.5" y1="6.13" x2="12.5" y2="6.13"/>
+              <line x1="3.5" y1="8.06" x2="12.5" y2="8.06"/>
+              <line x1="3.5" y1="9.99" x2="12.5" y2="9.99"/>
+              <line x1="3.5" y1="11.92" x2="12.5" y2="11.92"/>
+              <line x1="3.5" y1="13.85" x2="12.5" y2="13.85"/>
+              <line x1="3.5" y1="15.78" x2="12.5" y2="15.78"/>
+              <line x1="3.5" y1="17.71" x2="12.5" y2="17.71"/>
+            </g>
+          </svg>
           </button>
           <span class="remote-label">已关闭</span>
         </div>
 
         <div class="remote-item">
-          <button class="remote-card power" type="button" aria-label="已关闭">
+          <button class="remote-card power" type="button" aria-label="已关闭" aria-pressed="false">
           <svg class="rc-ic" width="31.3" height="20.2" viewBox="0 0 79 51" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M37.83,0.00L41.00,-0.39L73.00,-0.37L74.55,0.00L76.06,1.00L77.00,2.25L77.35,3.00L77.62,4.00L77.83,6.00L77.85,42.00L77.77,45.00L77.29,47.00L75.70,49.00L74.00,50.15L72.00,50.34L10.00,50.32L9.00,50.23L7.00,49.25L5.00,47.40L3.70,45.00L-0.05,29.00L-0.16,28.00L-0.02,26.00L0.61,24.00L1.77,22.00L3.00,20.74L4.00,19.98L22.00,8.44L29.00,3.78L33.00,1.60L36.00,0.48ZM37.40,4.00L38.00,3.69L39.00,3.50L43.00,3.06L72.00,3.10L73.00,3.46L73.60,4.00L73.91,5.00L73.99,6.00L73.99,21.00L73.00,22.08L72.00,21.95L71.00,22.05L14.00,21.95L11.00,21.97L10.00,22.11L9.77,22.00L9.56,21.00L10.00,20.65L32.00,6.46L35.00,4.81ZM39.53,8.00L41.00,7.66L43.00,7.56L68.00,7.56L69.06,8.00L69.00,14.00L68.65,16.00L68.32,17.00L68.00,17.14L25.00,17.12L24.71,17.00L27.00,14.96L28.00,14.47L30.00,12.99L35.00,9.81L37.00,8.80Z"/></svg>
           </button>
           <span class="remote-label">已关闭</span>
@@ -1444,7 +1649,7 @@
 
         <div class="privacy-card map-on" id="privacyCard">
           <div class="map-wrap" id="mapWrap">
-            <span class="map-badge" id="mapBadge" hidden>64 米</span>
+            <span class="map-badge" id="mapBadge">64 米</span>
 
             <span class="map-pin" aria-hidden="true" hidden>
               <img src="assets/icons/car.png" alt="" />
@@ -1494,46 +1699,23 @@
     <!-- tab bar -->
     <nav class="tabbar" aria-label="底部导航">
       <button class="tab" type="button" onclick="location.href='discover.html'" aria-label="发现">
-        <span class="ico">
-            <svg width="20.8" height="20.8" viewBox="0 0 24 24" fill="none">
-            <rect x="0.9" y="0.9" width="8.7" height="8.7" stroke="#000" stroke-width="1.8"/>
-            <rect x="13.5" y="0" width="10.5" height="10.5" fill="#000"/>
-            <rect x="0" y="13.5" width="10.5" height="10.5" fill="#000"/>
-            <rect x="13.5" y="13.5" width="10.5" height="10.5" fill="#000"/>
-            </svg>
-        </span>
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/discover.png" alt="" style="width:20.8px;height:20.8px" /></span>
         <span class="lbl">发现</span>
       </button>
       <button class="tab" type="button" onclick="location.href='service.html'" aria-label="服务">
-        <span class="ico">
-            <svg width="31.6" height="19.6" viewBox="0 0 79 49" fill="none">
-            <path fill="#000" fill-rule="evenodd" d="M44.73,0.00L45.00,-0.16L47.00,-0.25L67.00,-0.25L69.00,-0.08L70.00,0.50L71.00,1.49L78.28,10.00L78.48,11.00L78.51,12.00L78.46,13.00L78.16,14.00L59.58,36.00L58.56,37.00L58.00,37.37L57.00,37.56L56.00,37.45L55.00,36.77L52.51,34.00L36.49,15.00L35.69,14.00L35.10,13.00L34.82,12.00L34.99,11.00L35.51,10.00L43.00,1.32L44.00,0.38ZM20.94,9.00L22.00,8.84L26.00,8.70L27.00,8.89L27.14,9.00L27.33,10.00L27.20,11.00L27.00,11.22L26.00,11.58L23.00,11.69L22.00,11.87L20.00,12.68L18.12,14.00L17.00,15.17L12.46,21.00L12.67,22.00L13.00,22.25L14.00,22.29L37.00,22.38L38.00,22.99L41.78,27.00L42.54,28.00L42.00,28.45L41.00,28.49L28.00,28.42L20.00,28.63L19.00,28.81L18.00,29.44L17.52,30.00L17.64,32.00L18.66,34.00L20.00,35.50L21.00,36.26L22.00,36.49L28.00,37.27L35.00,37.36L40.00,37.11L44.00,36.44L45.00,36.12L46.00,35.39L47.00,34.31L48.00,33.74L50.28,36.00L54.96,41.00L56.00,41.45L57.00,41.54L58.00,41.27L59.49,40.00L63.00,36.33L64.00,35.88L64.11,36.00L64.22,37.00L64.25,45.00L64.09,47.00L63.53,48.00L63.00,48.41L62.00,48.52L58.00,48.54L55.00,48.52L54.00,48.23L53.72,48.00L53.37,47.00L54.00,46.06L56.00,45.35L57.00,44.80L59.00,44.24L61.00,43.06L61.00,42.91L60.00,42.25L55.00,43.43L54.00,43.49L12.00,43.46L11.00,43.45L10.00,43.27L6.00,42.22L5.00,42.64L4.79,43.00L5.00,43.25L7.00,44.28L9.00,44.92L10.00,45.46L11.00,45.68L11.70,46.00L12.00,46.24L12.52,47.00L12.15,48.00L11.00,48.52L6.00,48.53L3.00,48.48L2.22,48.00L1.73,47.00L1.60,46.00L1.67,30.00L1.80,29.00L2.27,28.00L2.45,27.00L3.46,25.00L4.94,23.00L4.76,22.00L4.00,21.57L1.00,20.38L0.00,19.75L-0.49,19.00L-0.35,18.00L0.00,17.59L1.00,17.01L2.00,16.64L4.00,16.53L6.00,16.72L7.00,16.94L8.00,17.43L9.00,18.46L10.00,18.71L15.87,12.00L16.93,11.00L19.00,9.62ZM4.16,27.00L5.00,26.63L10.00,28.73L12.50,30.00L13.40,31.00L14.44,34.00L14.92,35.00L14.52,36.00L14.00,36.13L10.00,35.36L9.00,34.90L7.00,34.29L4.79,33.00L3.79,32.00L3.50,31.00L3.39,30.00L3.52,28.00ZM67.78,7.00L68.00,6.77L69.00,7.48L70.00,8.47L73.44,12.00L73.66,13.00L66.12,21.00L64.00,22.97L63.92,22.00L70.11,13.00L70.05,12.00L68.08,8.00Z"/>
-            </svg>
-        </span>
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/service.png" alt="" style="width:31.6px;height:19.6px" /></span>
         <span class="lbl">服务</span>
       </button>
       <button class="tab active" type="button" aria-label="车辆">
-        <span class="ico">
-            <svg width="26.4" height="26.0" viewBox="0 0 66 65" fill="none">
-            <path fill="#000" fill-rule="evenodd" d="M25.08,0.00L27.00,-0.48L29.00,-0.62L34.00,-0.68L38.00,-0.50L39.88,0.00L42.00,0.38L43.00,0.73L45.00,1.45L49.00,3.39L51.00,4.59L55.00,7.74L57.26,10.00L58.09,11.00L60.46,14.00L60.95,15.00L61.63,16.00L63.57,20.00L64.64,23.00L65.27,26.00L65.51,28.00L65.61,32.00L65.48,37.00L65.23,39.00L64.55,42.00L64.00,43.25L63.46,45.00L61.41,49.00L59.47,52.00L57.00,54.88L54.86,57.00L52.00,59.40L49.00,61.27L47.00,62.32L44.00,63.66L43.00,63.84L42.00,64.29L41.00,64.56L33.00,64.68L24.00,64.56L23.00,64.30L22.00,63.85L21.00,63.63L19.73,63.00L18.00,62.40L17.48,62.00L16.00,61.32L13.00,59.40L10.00,56.86L8.13,55.00L5.58,52.00L3.53,49.00L2.47,47.00L1.54,45.00L0.23,41.00L-0.50,37.00L-0.57,35.00L-0.56,29.00L-0.27,26.00L0.40,23.00L1.43,20.00L3.38,16.00L5.33,13.00L6.90,11.00L9.00,8.66L14.00,4.55L15.00,4.09L17.00,2.83L20.00,1.44L23.00,0.38ZM25.68,4.00L28.00,3.59L30.00,3.40L31.00,3.59L31.24,4.00L30.93,5.00L30.46,8.00L30.17,11.00L29.56,14.00L29.03,19.00L28.77,20.00L27.55,29.00L27.00,30.08L26.00,30.74L9.00,44.13L7.00,45.49L6.27,45.00L6.00,44.59L4.93,42.00L3.86,38.00L3.52,35.00L3.52,30.00L3.82,27.00L4.59,24.00L6.00,20.19L7.00,18.14L8.98,15.00L11.61,12.00L14.91,9.00L18.00,6.96L19.00,6.54L20.00,5.93L22.31,5.00ZM33.84,4.00L34.00,3.74L35.00,3.41L39.11,4.00L42.49,5.00L45.00,5.96L46.00,6.60L47.00,6.98L50.00,8.98L52.35,11.00L54.00,12.67L56.00,15.18L58.00,18.16L59.30,21.00L60.41,24.00L61.29,28.00L61.54,32.00L61.40,36.00L61.00,38.49L60.33,41.00L59.00,44.61L58.79,45.00L58.00,45.48L56.00,44.13L54.00,42.44L47.00,37.10L38.00,29.93L37.51,29.00L37.19,26.00L36.62,23.00L36.34,20.00L35.77,17.00L35.53,14.00L34.92,11.00L34.39,6.00ZM30.51,39.00L32.00,38.52L33.00,38.56L37.00,40.00L38.00,40.55L39.49,41.00L40.00,41.35L41.92,42.00L43.00,42.58L44.34,43.00L45.00,43.41L46.81,44.00L48.00,44.58L49.00,44.88L50.00,45.45L51.69,46.00L55.00,47.45L56.00,47.76L56.42,48.00L56.44,49.00L54.11,52.00L53.14,53.00L52.00,54.11L49.64,56.00L48.00,57.17L47.00,57.64L46.55,58.00L44.00,59.26L43.00,59.55L42.00,60.04L39.00,60.75L38.00,61.17L37.00,61.33L32.00,61.50L27.00,61.20L25.00,60.57L23.00,60.12L22.00,59.59L20.34,59.00L18.38,58.00L16.65,57.00L14.00,55.04L12.79,54.00L11.00,52.18L8.42,49.00L8.81,48.00L9.00,47.89L13.00,46.38L16.04,45.00L18.00,44.34L19.00,43.75L20.00,43.52L21.00,42.89L22.00,42.62L23.19,42.00L25.00,41.39L25.60,41.00L27.00,40.56L28.00,39.97L29.00,39.73Z"/>
-            </svg>
-        </span>
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/car.png" alt="" style="width:26.4px;height:26px" /></span>
         <span class="lbl">车辆</span>
       </button>
       <button class="tab" type="button" onclick="location.href='shop.html'" aria-label="商店">
-        <span class="ico">
-            <svg width="24.0" height="22.8" viewBox="0 0 60 57" fill="none">
-            <path fill="#000" fill-rule="evenodd" d="M6.64,10.00L7.00,9.76L8.00,9.63L17.00,9.70L17.33,10.00L17.32,13.00L17.16,14.00L16.61,15.00L16.38,16.00L16.44,17.00L17.58,19.00L18.00,19.38L20.00,20.31L21.00,20.27L23.00,19.27L23.99,18.00L24.48,17.00L24.55,16.00L24.29,15.00L23.75,14.00L23.62,13.00L23.57,10.00L24.00,9.71L25.00,9.63L35.00,9.66L35.35,10.00L35.32,13.00L35.11,14.00L34.48,15.00L34.34,16.00L34.37,17.00L34.64,18.00L36.00,19.51L38.00,20.31L39.00,20.26L41.00,19.15L41.87,18.00L42.39,17.00L42.46,16.00L41.65,14.00L41.51,13.00L41.42,10.00L42.00,9.65L51.00,9.62L52.00,9.76L52.30,10.00L52.75,11.00L53.00,12.39L54.66,23.00L55.12,25.00L55.64,29.00L56.13,31.00L56.59,35.00L57.13,37.00L57.58,41.00L58.09,43.00L58.54,47.00L59.00,48.51L59.21,51.00L59.13,52.00L58.47,53.00L55.04,56.00L54.00,56.29L5.00,56.28L4.00,56.16L3.73,56.00L0.00,52.55L-0.19,52.00L-0.24,51.00L0.00,48.10L1.66,38.00L2.00,34.91L2.64,32.00L3.00,28.51L3.65,26.00L3.90,23.00L4.61,20.00L4.88,17.00L5.49,15.00L5.90,11.00ZM22.91,0.00L24.00,-0.26L25.00,-0.32L34.00,-0.31L36.00,-0.00L37.43,1.00L38.25,2.00L39.10,4.00L39.16,16.00L39.00,16.49L38.26,17.00L38.00,17.05L37.56,16.00L37.60,5.00L37.45,4.00L36.88,3.00L35.98,2.00L35.00,1.38L34.00,1.18L26.00,1.13L24.00,1.34L23.00,1.79L21.78,3.00L21.36,4.00L21.19,7.00L21.27,16.00L21.00,16.61L19.99,17.00L19.65,16.00L19.67,5.00L19.77,4.00L20.00,3.12L21.00,1.40L21.37,1.00Z"/>
-            </svg>
-        </span>
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/shop.png" alt="" style="width:24px;height:22.8px" /></span>
         <span class="lbl">商店</span>
       </button>
       <button class="tab" type="button" onclick="location.href='profile.html'" aria-label="我的">
-        <span class="ico">
-            <svg width="26.0" height="22.8" viewBox="0 0 65 57" fill="none">
-            <path fill="#000" fill-rule="evenodd" d="M11.52,31.00L13.00,30.55L15.00,30.24L16.00,30.31L18.00,32.18L19.07,33.00L21.00,34.36L23.00,35.39L26.00,36.57L28.00,36.87L30.00,37.35L31.00,37.42L33.00,37.42L35.00,37.24L38.00,36.59L39.00,36.30L40.00,35.79L41.00,35.52L42.00,34.92L43.00,34.52L45.00,33.21L46.00,32.44L48.00,30.51L49.00,30.15L52.00,30.64L54.00,31.26L56.00,31.69L63.00,33.94L64.00,34.69L64.22,35.00L64.43,36.00L64.41,38.00L64.21,40.00L63.50,42.00L63.01,44.00L62.56,45.00L62.12,47.00L61.63,48.00L61.21,50.00L60.67,51.00L60.25,53.00L59.79,54.00L59.32,56.00L59.00,56.29L58.00,56.40L6.00,56.41L5.00,56.12L4.88,56.00L4.44,54.00L3.99,53.00L3.48,51.00L3.00,49.82L2.55,48.00L1.85,46.00L-0.20,39.00L-0.40,38.00L-0.42,36.00L0.05,35.00L1.00,34.21L1.47,34.00L9.00,31.59ZM27.38,0.00L28.00,-0.20L30.00,-0.39L35.00,-0.36L36.00,-0.27L36.98,0.00L39.00,0.79L41.00,1.88L42.37,3.00L44.00,4.61L45.63,7.00L46.60,9.00L47.23,11.00L47.40,12.00L47.51,15.00L47.36,17.00L46.43,20.00L45.00,22.58L44.00,23.91L42.98,25.00L41.82,26.00L40.00,27.29L39.00,27.70L38.00,28.29L37.00,28.49L35.58,29.00L34.00,29.33L31.00,29.33L29.00,29.05L26.00,28.04L23.00,26.31L20.52,24.00L19.00,21.93L17.58,19.00L17.17,17.00L16.83,16.00L16.80,13.00L17.73,9.00L18.31,8.00L18.67,7.00L20.00,5.13L22.00,2.97L25.00,0.93Z"/>
-            </svg>
-        </span>
+        <span class="ico"><img class="tab-ic" src="assets/icons/tab/mine.png" alt="" style="width:26px;height:22.8px" /></span>
         <span class="lbl">我的</span>
       </button>
     </nav>
@@ -1586,18 +1768,71 @@
   <script>
     (function () {
       var phone = document.querySelector(".phone");
+      /* 读取状态栏安全区高度：黑色透明状态栏（black-translucent）的 WebClip 视口铺满整屏
+         （innerHeight ≈ screen.height，crop=0），此时用 env(safe-area-inset-top) 判断内容起点；
+         测试可通过 window.__iosSafeTop 注入；读不到时按 iPhone 典型值 59 兜底 */
+      function safeTop() {
+        if (window.__iosSafeTop != null) return Number(window.__iosSafeTop) || 0;
+        try {
+          var d = document.createElement('div');
+          d.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+          (document.body || document.documentElement).appendChild(d);
+          var v = parseFloat(getComputedStyle(d).paddingTop) || 0;
+          if (d.parentNode) d.parentNode.removeChild(d);
+          return v > 0 ? v : 59;
+        } catch (e) { return 59; }
+      }
       function fit() {
         var h = window.__vwH();
-        var s = window.innerWidth >= 600
-          ? Math.min(1, window.innerWidth / 428, h / 926)
-          : h / 926;
+        var w = window.innerWidth || 428;
         var ph = document.querySelector('.phone');
+        var root = document.documentElement;
+        var st = root.style;
+        /* iOS 27 起桌面图标（WebClip）不再允许网页画到系统状态栏下面：视口整体落在状态栏下方，
+           innerHeight 明显小于整屏高度 screen.height。此时若仍按整屏高度算比例，画布会高出约一个
+           状态栏（底栏被裁），顶部还会露出系统按页面底色取样生成的浅色条。这里改成按「可用宽 × 可用高」
+           分别缩放铺满视口：整页含底栏完整显示；顶部色带 .ios-sb-band 与页面顶边同色，与状态栏无缝衔接。
+           iOS 26 及更早的透明状态栏、安卓 APK、普通浏览器不满足条件，仍走原逻辑，1:1 不变。 */
+        var std = (window.navigator.standalone === true) ||
+                  !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        var ih = window.innerHeight || 0;
+        var sh = (window.screen && window.screen.height) || 0;
+        var lb = std && w < 600 && ih > 0 && sh > 0 && (sh - ih) >= 24 && (sh - ih) <= 150;
+        /* 黑色透明状态栏（black-translucent）的 WebClip：视口铺满整屏（crop≈0），无法再用 crop 判断，走同一套顶部适配 */
+        var fs = std && w < 600 && ih > 0 && sh > 0 && (sh - ih) <= 24;
+        if (lb || fs) root.classList.add('ios-lb'); else root.classList.remove('ios-lb');
+        if ((lb || fs) && ph) {
+          /* 系统已把网页视口压到状态栏下方（状态栏区不在视口内），画布顶部原本为状态栏预留的
+             59px 空白就变成了多余的高度（顶栏图标离状态栏太远、整页被纵向压扁）。
+             这里按整屏高度还原 1:1 比例，再把画布整体上移状态栏高度——相当于只取旧版
+             「状态栏透明叠在页面上」时状态栏下方的那段可见区域，顶栏图标紧贴状态栏下沿。 */
+          var crop = Math.max(0, sh - ih);
+          var sx = w / 428, sy = (fs ? ih : sh) / 926;
+          /* 顶部 UI 起点（屏内 pt）：视口在状态栏下方时 = 状态栏高度 + 24；全屏透明状态栏时 = 安全区 + 20（约 79） */
+          var inset = fs ? Math.max(79, safeTop() + 20) - crop : crop + 24;
+          /* 顶部对齐刚越过系统模糊带：顶栏图标顶 = 状态栏下沿 + 24px；标题块随图标下方让出 图标高(23)+6 */
+          var shift = Math.max(0, inset / sy - 27.6);
+          var lift  = Math.max(0, (inset + 23 * sy + 6) / sy - 79.9);
+          root.style.setProperty('--ios-top', crop + 'px');
+          root.style.setProperty('--ios-shift', shift + 'px');
+          root.style.setProperty('--ios-lift', lift + 'px');
+          ph.style.transformOrigin = 'top center';
+          ph.style.transform = (fs ? '' : 'translateY(-' + crop + 'px) ') + 'scale(' + sx + ',' + sy + ')';
+          document.body.style.height = ih + 'px';
+          st.setProperty('--s', sx);
+          st.setProperty('--gap', '0px');
+          return;
+        }
+        root.style.removeProperty('--ios-top');
+        root.style.removeProperty('--ios-shift');
+        root.style.removeProperty('--ios-lift');
+        var s = w >= 600 ? Math.min(1, w / 428, h / 926) : w / 428;
         if (ph) {
           ph.style.transformOrigin = 'top center';
           ph.style.transform = 'scale(' + s + ')';
         }
+        /* 画布视觉高度 = 926×s；16:9 机型它比屏幕高，交给整页滚动查看下半部分 */
         document.body.style.height = (926 * s) + 'px';
-        var st = document.documentElement.style;
         st.setProperty('--s', s);
         st.setProperty('--gap', Math.max(0, h - 926 * s) + 'px');
       }
@@ -1619,6 +1854,64 @@
         try { sessionStorage.setItem("app.boot.v1", "1"); } catch (e) {}
         setTimeout(function () { boot.classList.add("fading"); }, 2380);
         setTimeout(function () { boot.classList.add("done"); }, 3020);
+      })();
+
+      // 远程控车：四个按钮可点击，再点一次还原；激活态底部变红并同步图标/文案
+      (function () {
+        var cards = document.querySelectorAll(".remote-grid .remote-card");
+        var WORDS = {
+          lock: ["已锁止", "已解锁"],
+          trunk: ["已关闭", "已打开"],
+          book: ["已关闭", "已开启"],
+          power: ["已关闭", "已启动"]
+        };
+        function keyOf(btn) {
+          if (btn.classList.contains("lock")) return "lock";
+          if (btn.classList.contains("trunk")) return "trunk";
+          if (btn.classList.contains("book")) return "book";
+          return "power";
+        }
+        function syncToasts() {
+          var contentEl = document.querySelector(".content");
+          if (!contentEl) return;
+          var trunkBtn = document.querySelector(".remote-grid .remote-card.trunk");
+          var lockBtn = document.querySelector(".remote-grid .remote-card.lock");
+          var winOn = !!(trunkBtn && trunkBtn.classList.contains("on"));
+          var lockOn = !!(lockBtn && lockBtn.classList.contains("on"));
+          var showWin = winOn;
+          var showLock = lockOn && !winOn;
+          contentEl.classList.toggle("toast-window", showWin);
+          contentEl.classList.toggle("toast-lock", showLock);
+          contentEl.classList.toggle("toast-on", showWin || showLock);
+        }
+        for (var i = 0; i < cards.length; i++) {
+          (function (btn) {
+            btn.setAttribute("aria-pressed", "false");
+            btn.addEventListener("click", function () {
+              var on = btn.classList.toggle("on");
+              var text = WORDS[keyOf(btn)][on ? 1 : 0];
+              btn.setAttribute("aria-pressed", on ? "true" : "false");
+              btn.setAttribute("aria-label", text);
+              var label = btn.parentNode && btn.parentNode.querySelector(".remote-label");
+              if (label) label.textContent = text;
+              syncToasts();
+            });
+          })(cards[i]);
+        }
+        var winToast = document.querySelector(".window-toast");
+        if (winToast) {
+          winToast.addEventListener("click", function () {
+            var trunkBtn = document.querySelector(".remote-grid .remote-card.trunk");
+            if (trunkBtn) trunkBtn.click();
+          });
+        }
+        var lockToast = document.querySelector(".lock-toast");
+        if (lockToast) {
+          lockToast.addEventListener("click", function () {
+            var lockBtn = document.querySelector(".remote-grid .remote-card.lock");
+            if (lockBtn) lockBtn.click();
+          });
+        }
       })();
 
       // 定位卡：默认毛玻璃隐藏地图，点眼睛切换
@@ -1697,7 +1990,9 @@
           badge.textContent = m < 1000 ? Math.round(m) + " 米" : (m / 1000).toFixed(1) + " 公里";
           badge.hidden = false;
         } else {
-          badge.hidden = true;
+          // 没设距离也没选过点时保留默认值，地图卡左上不空一块
+          if (!badge.textContent) badge.textContent = "64 米";
+          badge.hidden = false;
         }
       };
       window.__applyProfileDist();

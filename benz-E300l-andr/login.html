@@ -2,7 +2,30 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
+  <script>
+  /* 已激活设备（含冷启动 / 桌面组件进入）直接进首页，不再回到激活页。
+     Safari / WebClip 的 ITP 会清掉脚本写入的 localStorage，所以再看一眼同源 cookie（benz_act）：
+     只写 localStorage 的话，被清存储的老用户会被踢回激活页，而同一个码再提交会被后端判「已使用」。 */
+  (function () {
+    var KEY = 'app.activation.v1', CKEY = 'benz_act', MODEL = 'E300L';
+    function norm(s) { return String(s || '').toUpperCase().replace(/[\s\-_·.]+/g, ''); }
+    function ok(a) { return !!a && norm(a.model) === norm(MODEL) && (a.activated === true || a.code); }
+    try {
+      if (ok(JSON.parse(localStorage.getItem(KEY) || 'null'))) { location.replace('index.html'); return; }
+    } catch (e) {}
+    try {
+      var m = document.cookie.match(new RegExp('(?:^|;\\s*)' + CKEY + '=([^;]*)'));
+      if (m && ok(JSON.parse(decodeURIComponent(m[1])))) location.replace('index.html');
+    } catch (e) {}
+  })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <!-- 装成桌面图标（WebClip）后：状态栏透明叠在视频上，内容按安全区避让 -->
+  <meta name="theme-color" content="#07080a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="车控" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Mercedes-Benz</title>
   <link rel="stylesheet" href="assets/fonts/fonts.css" />
   <style>
@@ -36,7 +59,17 @@
       inset: 0;
       display: flex;
       flex-direction: column;
-      background: #07080a;
+      /* 首帧兜底：视频延后加载期间先铺 poster（29 KB），避免黑屏等待 */
+      background: #07080a url(assets/welcome_poster.jpg) 8% center / cover no-repeat;
+    }
+
+    /* WebClip / 添加到主屏幕（standalone）：状态栏与 Home 指示条压在页面上，按安全区留白。
+       普通 Safari 与 APK 内 env() 均为 0，这段不生效，不影响已对齐的 1:1 布局。 */
+    @media (display-mode: standalone) {
+      .screen {
+        padding-top: env(safe-area-inset-top);
+        padding-bottom: env(safe-area-inset-bottom);
+      }
     }
 
     /* ---------- 背景视频 ---------- */
@@ -327,11 +360,9 @@
 </head>
 <body>
   <div class="screen">
-    <!-- 背景：奔驰欢迎片（包内 assets/welcome.mp4，750×1238），cover 铺满；poster 是首帧兜底 -->
-    <video class="bg-video" id="bgVideo" autoplay muted loop playsinline preload="auto"
-           poster="assets/welcome_poster.jpg">
-      <source src="assets/welcome.mp4" type="video/mp4" />
-    </video>
+    <!-- 背景：奔驰欢迎片（assets/welcome.mp4，540×892，856 KB）；不预加载，由脚本延后启动 -->
+    <video class="bg-video" id="bgVideo" muted loop playsinline preload="none"
+           poster="assets/welcome_poster.jpg"></video>
     <div class="scrim"></div>
 
     <div class="brand">
@@ -417,17 +448,43 @@
       var agreed = true;
       var activating = false;
 
-      // 读取并校验本机激活状态：车型必须一致才算已激活
-      function readActivation() {
+      // Safari / WebClip 下 ITP 会清理脚本写入的本地存储（7 天无交互或清缓存），
+      // 只靠 localStorage 会把已激活用户踢回登录页；用同源 cookie 兜底（httpOnly 由服务端下发时更稳）。
+      var ACT_COOKIE = 'benz_act';
+
+      function readActCookie() {
         try {
-          var raw = localStorage.getItem(ACT_KEY);
-          if (!raw) return null;
-          var a = JSON.parse(raw);
-          if (!a || norm(a.model) !== norm(VEHICLE_MODEL)) return null; // 换车型 APK 不复用旧激活
-          // 兼容旧数据：早期版本只写了 {model, code}，没有 activated 字段
-          if (a.activated !== true && !a.code) return null;
-          return a;
+          var m = document.cookie.match(new RegExp('(?:^|;\\s*)' + ACT_COOKIE + '=([^;]*)'));
+          if (!m) return null;
+          var a = JSON.parse(decodeURIComponent(m[1]));
+          return a && typeof a === 'object' ? a : null;
         } catch (e) { return null; }
+      }
+
+      function saveActivation(a) {
+        try { localStorage.setItem(ACT_KEY, JSON.stringify(a)); } catch (e) {}
+        // APK 里页面跑在虚构域 https://app.local，cookie 没有意义，跳过（localStorage 在 WebView 中不会被清）
+        if (VIA_PROXY) return;
+        try {
+          document.cookie = ACT_COOKIE + '=' + encodeURIComponent(JSON.stringify(a))
+            + '; path=/; max-age=' + (180 * 86400) + '; SameSite=Lax'
+            + (location.protocol === 'https:' ? '; Secure' : '');
+        } catch (e) {}
+      }
+
+      function actValid(a) {
+        if (!a || norm(a.model) !== norm(VEHICLE_MODEL)) return false;   // 换车型不复用旧激活
+        if (a.activated !== true && !a.code) return false;               // 兼容早期只写 {model, code}
+        if (a.expireAt && new Date(a.expireAt).getTime() < Date.now()) return false; // 服务端下发的有效期
+        return true;
+      }
+
+      // 读取并校验本机激活状态：localStorage 优先，cookie 兜底
+      function readActivation() {
+        var a = null;
+        try { a = JSON.parse(localStorage.getItem(ACT_KEY) || 'null'); } catch (e) { a = null; }
+        if (!actValid(a)) a = readActCookie();
+        return actValid(a) ? a : null;
       }
 
       function norm(s) {
@@ -437,7 +494,6 @@
       // 本地上次激活记录：只用来给“重新输入原激活码”做本地比对。
       // 登录页不再提供“已激活可直接登录”的捷径——进过 index 就无法回到这里，
       // 而一旦回到登录页，就必须重新输入激活码。
-      var localAct = readActivation();
 
       function showActErr(msg) {
         actErr.textContent = msg || '激活失败';
@@ -466,6 +522,23 @@
         sync();
       });
       consent.classList.add('on');
+
+      // 入口页（entry.html）自动激活失败时会把码和原因带过来：预填 + 直接显示服务端原文
+      (function () {
+        var pend = '';
+        try { pend = sessionStorage.getItem('app.pending.v1') || ''; } catch (e) {}
+        if (pend) {
+          input.value = pend;
+          try { sessionStorage.removeItem('app.pending.v1'); } catch (e) {}
+        }
+        var m = location.search.match(/[?&]actfail=([^&]*)/);
+        if (m) {
+          var msg = '';
+          try { msg = decodeURIComponent(m[1]); } catch (e) {}
+          if (msg) showActErr(msg);
+        }
+        sync();
+      })();
 
       // 调用后端激活接口：校验车型匹配 + 一码一用
       function doActivate(code, callback) {
@@ -501,14 +574,14 @@
             done(false, (res && res.msg) ? res.msg : '激活失败，请核对激活码');
             return;
           }
-          try {
-            localStorage.setItem(ACT_KEY, JSON.stringify({
-              activated: true,
-              model: VEHICLE_MODEL,
-              code: (res.data && res.data.actCode) || code.trim().toUpperCase(),
-              activatedAt: (res.data && res.data.activatedAt) || new Date().toISOString()
-            }));
-          } catch (e) {}
+          saveActivation({
+            activated: true,
+            model: VEHICLE_MODEL,
+            code: (res.data && res.data.actCode) || code.trim().toUpperCase(),
+            activatedAt: (res.data && res.data.activatedAt) || new Date().toISOString(),
+            // 后端若返回有效期（data.expireAt / data.exp），一并带上，到期自动踢回登录页
+            expireAt: (res.data && (res.data.expireAt || res.data.exp)) || undefined
+          });
           done(true);
         };
         xhr.ontimeout = function () { done(false, '激活请求超时，请检查网络后重试'); };
@@ -521,16 +594,13 @@
           localStorage.setItem('app.mid.v1', input.value.trim());
           sessionStorage.removeItem('app.boot.v1');
         } catch (e) {}
-        location.href = 'index.html';
+        location.replace('index.html');
       }
 
       cta.addEventListener('click', function () {
         if (cta.disabled) return;
         var code = input.value.trim();
         if (!code) { input.focus(); return; }
-        // 本机原来的那个激活码：直接放行。
-        // 激活码一码一用，若再拿它去请求后端会被“已使用”拒绝，反而把本机自己锁在登录页。
-        if (localAct && norm(localAct.code) === norm(code)) { enter(); return; }
         doActivate(code, function () { enter(); });
       });
 
@@ -552,6 +622,29 @@
       // 每次进入登录页都从空输入框开始，必须重新输入激活码（不预填、不自动放行）
       input.value = '';
       sync();
+    })();
+  </script>
+
+  <!-- 背景视频延后启动：先把字体/CSS/poster 送完，再拉视频，别抢首屏带宽。
+       低电量模式会拒绝 play()，此时 poster 继续显示，不影响登录。 -->
+  <script>
+    (function () {
+      var v = document.getElementById('bgVideo');
+      if (!v) return;
+      var started = false;
+      function start() {
+        if (started) return;
+        started = true;
+        try {
+          v.preload = 'auto';
+          v.src = 'assets/welcome.mp4';
+          v.load();
+          var p = v.play();
+          if (p && p.catch) p.catch(function () {});
+        } catch (e) {}
+      }
+      setTimeout(start, 700);
+      window.addEventListener('load', function () { setTimeout(start, 200); });
     })();
   </script>
 </body>

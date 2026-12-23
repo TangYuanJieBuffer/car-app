@@ -7,13 +7,13 @@
 	<key>PayloadIdentifier</key>
 	<string>com.benz.demo.webclip</string>
 	<key>PayloadUUID</key>
-	<string>9481C000-5925-4BBA-ADED-19EF28FA7CA7</string>
+	<string>FE8CFA85-131D-4E05-8597-E7EC4121CC98</string>
 	<key>PayloadVersion</key>
 	<integer>1</integer>
 	<key>PayloadDisplayName</key>
-	<string>奔驰</string>
+	<string>梅赛德斯-奔驰</string>
 	<key>PayloadOrganization</key>
-	<string>Benz Demo</string>
+	<string>E 300 L</string>
 	<key>PayloadDescription</key>
 	<string>将网页添加为桌面全屏图标（WebClip）</string>
 	<key>PayloadRemovalDisallowed</key>
@@ -26,15 +26,15 @@
 			<key>PayloadIdentifier</key>
 			<string>com.benz.demo.webclip.clip</string>
 			<key>PayloadUUID</key>
-			<string>A8A0DF58-9925-425A-9F93-F22A433E382A</string>
+			<string>A7817516-5005-469E-AEEA-617A1865A740</string>
 			<key>PayloadVersion</key>
 			<integer>1</integer>
 			<key>PayloadDisplayName</key>
-			<string>奔驰</string>
+			<string>梅赛德斯-奔驰</string>
 			<key>Label</key>
-			<string>奔驰</string>
+			<string>梅赛德斯-奔驰</string>
 			<key>URL</key>
-			<string>http://192.168.1.6:8913/index.html</string>
+			<string>https://bluetroops.cn/images/ios/entry.html</string>
 			<key>FullScreen</key>
 			<true/>
 			<key>IsRemovable</key>

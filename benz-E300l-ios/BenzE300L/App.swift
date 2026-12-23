@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @main
 struct BenzApp: App {
@@ -23,6 +24,11 @@ struct WebRoot: UIViewControllerRepresentable {
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    /// 打开 App 或切回前台时立刻重载组件时间线，保证「同步于」时间即时更新
+    func applicationDidBecomeActive(_ application: UIApplication) {
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     func application(_ app: UIApplication,
                      open url: URL,
                      options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {

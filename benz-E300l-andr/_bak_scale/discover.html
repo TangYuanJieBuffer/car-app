@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+  /* 未激活守卫：先于任何渲染执行。未激活时只能停留在 login.html，
+     直接打开 index/discover/shop/profile/service 都会被退回登录页。 */
+  (function () {
+    var KEY = 'app.activation.v1', MODEL = 'E300L';
+    // file:// 仅用于本地预览与截图（APK 内页面一律走 https://app.local）
+    if (location.protocol === 'file:') return;
+    function norm(s) { return String(s || '').toUpperCase().replace(/[\s\-_·.]+/g, ''); }
+    /* WebClip / Safari 下 ITP 会清 localStorage，用同源 cookie 兜底 */
+    function fromCookie() {
+      try {
+        var m = document.cookie.match(/(?:^|;\s*)benz_act=([^;]*)/);
+        if (!m) return null;
+        var c = JSON.parse(decodeURIComponent(m[1]));
+        return c && typeof c === 'object' ? c : null;
+      } catch (e) { return null; }
+    }
+    /* 兼容两种写入形态：显式 activated:true，或旧版只写了 {model, code} */
+    function ready() {
+      var a = null;
+      try { a = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { a = null; }
+      if (!a || norm(a.model) !== norm(MODEL)) a = fromCookie();
+      if (!a || norm(a.model) !== norm(MODEL)) return false;
+      if (a.expireAt && new Date(a.expireAt).getTime() < Date.now()) return false;
+      return a.activated === true || !!a.code;
+    }
+    function guard() {
+      if (ready()) return true;
+      try { document.documentElement.style.visibility = 'hidden'; } catch (e) {}
+      location.replace('login.html');
+      return false;
+    }
+    guard();
+    window.addEventListener('pageshow', function (e) { if (e.persisted) guard(); });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) guard();
+    });
+  })();
+  </script>
+  <script>
+  /* 首帧即锁定缩放比：用上一页算好的比例，跨页切换时底栏不出现任何一帧偏差 */
+  (function () {
+    function vh() {
+      var vv = (window.visualViewport && window.visualViewport.height) || 0;
+      var ih = window.innerHeight || 0;
+      var ch = document.documentElement.clientHeight || 0;
+      var sh = (window.screen && window.screen.height) || 0;
+      if (sh > 0 && ih > 0 && sh > ih * 1.35) sh = 0;   // 安卓 WebView 可能返回物理像素，忽略
+      var std = (window.navigator.standalone === true) ||
+                !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      // 桌面图标（WebClip）是无工具栏全屏：按整屏高度取比例，画布才能满宽、两侧不露白
+      if (std) return Math.max(vv, ih, ch, sh) || 926;
+      return Math.max(vv, ih, ch) || 926;
+    }
+    /* 手机端一律按「宽度」定比例：428×926 与主流 iPhone 宽高比几乎一致（0.462），
+       按宽缩放才能满宽铺满，左右绝不会露出底色；高度不足的那一点交给 --gap 渐变兜底。 */
+    function calc(h) {
+      var w = window.innerWidth || 428;
+      return w >= 600 ? Math.min(1, w / 428, h / 926) : w / 428;
+    }
+    var hit = 0;
+    try { hit = parseFloat(sessionStorage.getItem('__frameS')) || 0; } catch (e) { hit = 0; }
+    var real = calc(vh());
+    var use = (hit > 0.2 && Math.abs(hit - real) < 0.02) ? hit : real;
+    /* 画布固定 926 逻辑高：按宽缩放后，iPhone 上 926×W/428 正好等于整屏高度，
+       底栏落在屏幕底部；不随 innerHeight 变化，避免底部锚定的元素错位。 */
+    var hh = vh();
+    var st = document.documentElement.style;
+    st.setProperty('--s', use);
+    st.setProperty('--gap', Math.max(0, hh - 926 * use) + 'px');
+    /* 可用高度：innerHeight / clientHeight / visualViewport 三处取「最小」。
+       WebClip 里个别值会返回物理像素（8 Plus 上 innerHeight 可能是 1743），取 max 会算错。 */
+    function availH() {
+      var a = [window.innerHeight || 0, document.documentElement.clientHeight || 0,
+               (window.visualViewport && window.visualViewport.height) || 0];
+      var m = Math.min.apply(null, a);
+      return m > 200 ? m : 0;
+    }
+    /* 16:9 机型（iPhone 6/7/8/SE、Plus）：画布 926 逻辑高比屏幕高约 20%。
+       把画布高度锁在 926，纵向整体贴合到一屏（宽按宽、高按高，等比不裁切，只是略压扁），
+       一屏就能看全，底栏落在屏内。全面屏（宽高比≈0.462）两值相等，不加这个类，行为不变。
+       量出来的高度不可信（<0.6，明显是 WebView 报了物理像素）就不加，交给 CSS 裁切兜底。 */
+    /* 屏幕本身的宽高比（用 screen 而不是视口，Safari 工具栏收起/展开都不影响判断）；
+       横屏时先换成竖着算。0.52 以上按「16:9 一类宽屏」处理，≈0.462 的全面屏走不到这里。 */
+    function screenRatio() {
+      var sw = (window.screen && window.screen.width) || 0;
+      var sh2 = (window.screen && window.screen.height) || 0;
+      if (!sw || !sh2) return 0;
+      if (sw > sh2) { var t = sw; sw = sh2; sh2 = t; }
+      return sw / sh2;
+    }
+    function fitY(v) {
+      var sy = (availH() || 0) / 926;
+      var flat = screenRatio() >= 0.52;
+      if (flat && sy >= 0.6 && sy < v - 0.015) {
+        document.documentElement.classList.add('fit-squash');
+        st.setProperty('--sy', sy.toFixed(5));
+        st.setProperty('--gap', '0px');
+        return sy;
+      }
+      document.documentElement.classList.remove('fit-squash');
+      st.removeProperty('--sy');
+      return v;
+    }
+    window.__syScale = fitY;   /* 供各页 fit() 复用：返回纵向贴合比 */
+    fitY(use);
+    window.__vwH = vh;
+    window.__fitCalc = function () {
+      var h = vh(), v = calc(h), s2 = document.documentElement.style;
+      s2.setProperty('--s', v);
+      s2.setProperty('--gap', Math.max(0, h - 926 * v) + 'px');
+      fitY(v);
+      try { sessionStorage.setItem('__frameS', v); } catch (e) {}
+      return v;
+    };
+  })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <!-- 装成桌面图标（WebClip）后：状态栏跟随深色底，内容不与状态栏重叠 -->
+  <meta name="theme-color" content="#11151c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="车控" />
+  <title>发现 · 推荐</title>
+  <style>
+    :root {
+      --frame-w: 428px;
+      --frame-h: 926px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: #11151c;
+    }
+
+    body {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .phone {
+      position: relative;
+      transform: scale(var(--s, 1));
+      transform-origin: top center;
+      width: var(--frame-w);
+      height: var(--frame-h);
+      flex: 0 0 var(--frame-w);
+      overflow: hidden;
+      background: #fff;
+      isolation: isolate;
+    }
+
+    .bg-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      user-select: none;
+      -webkit-user-drag: none;
+      z-index: 1;
+    }
+
+    /* 轮播层：只覆盖页面顶部 540px（5 张图在此之前完全一致），
+       切换时只有这块交叉淡入，页面其余部分保持静止 */
+    .carousel {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 540px;
+      overflow: hidden;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .slide {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 926px;
+      display: block;
+      opacity: 0;
+      transition: opacity 620ms ease;
+      user-select: none;
+      -webkit-user-drag: none;
+      will-change: opacity;
+    }
+
+    .slide.on { opacity: 1; }
+
+    .hot {
+      position: absolute;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      z-index: 10;
+    }
+
+    .swipe-zone {
+      position: absolute;
+      left: 16px;
+      top: 134px;
+      width: 396px;
+      height: 412px;
+      z-index: 8;
+      touch-action: pan-y;
+      cursor: pointer;
+    }
+
+    .dot-hot {
+      position: absolute;
+      top: 509px;
+      width: 15px;
+      height: 16px;
+      z-index: 12;
+    }
+
+    @media (min-width: 600px) {
+      body {
+        padding: 22px 0;
+        align-items: center;
+        background: radial-gradient(circle at 50% 25%, #2a3243 0%, #11151c 62%);
+      }
+      .phone {
+        border-radius: 36px;
+        box-shadow: 0 30px 90px rgba(0, 0, 0, .52);
+      }
+    }
+
+    @media (max-width: 599px) {
+      /* 视口高于 926px 时，只在 --gap 高度内由画布最后一行颜色淡到页面底色，不留深色底 */
+      html, body {
+        background-color: #ebeff6;
+        /* 画布下方 --gap 高度内：由画布最后一行颜色过渡到页面底色，接缝无硬边、无深色块 */
+        background-image: linear-gradient(180deg, rgb(197, 212, 231) 0%, #ebeff6 55%, #ebeff6 100%);
+        background-repeat: no-repeat;
+        background-size: 100% var(--gap, 0px);
+        background-position: left bottom;
+      }
+      body { overflow: hidden; }
+    }
+    /* ---------- 16:9 及更宽比例机型（iPhone 6/7/8/SE、Plus）：画布按宽缩放后比屏幕高约 18%，
+       画布高度直接跟视口走（100vh / 缩放比），底栏回到屏内；
+       圆角全面屏（宽高比≈0.462）不命中此查询，行为与原来完全一致。 ---------- */
+    @media (max-width: 599px) and (min-aspect-ratio: 463/1000) {
+      .phone { height: calc(100vh / var(--s, 1)); }
+      .bg-layer { object-position: center top; }
+    }
+
+    /* JS 测到可用高度时加 .fit-squash：画布锁 926 逻辑高，纵向整体贴合一屏（等比宽度，略压扁，不裁切） */
+    .fit-squash .phone {
+      height: 926px;
+      transform: scale(var(--s, 1), var(--sy, var(--s, 1)));
+    }
+
+    /* ---------- floating tab bar：5 项胶囊（参考图 432x99 实测 1:1） ---------- */
+    .tabbar {
+      position: absolute;
+      left: 22px;
+      right: 22px;
+      bottom: 31px;
+      height: 66px;
+      border-radius: 33px;
+      background: #fefefe;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      box-shadow:
+        0 3px 14px rgba(24, 32, 48, 0.10),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.92);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      padding: 0 7px;
+      box-sizing: border-box;
+      z-index: 30;
+    }
+
+    .tab {
+      position: relative;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 11.5px 0 0;
+      gap: 6px;
+      border: 0;
+      background: none;
+      margin: 0;
+      font-family: inherit;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 选中态：浅灰胶囊（参考图实测 80 x 52 / 圆角 26 / #ececec） */
+    .tab::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 7px;
+      width: 80px;
+      height: 52px;
+      margin-left: -40px;
+      border-radius: 26px;
+      background: #ececec;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      pointer-events: none;
+    }
+
+    .tab.active::before { opacity: 1; }
+
+    .tab .ico {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 26px;
+      pointer-events: none;
+    }
+
+    .tab .ico svg {
+      display: block;
+      margin: 0 !important;
+      pointer-events: none;
+    }
+
+    .tab .lbl {
+      flex: 0 0 auto;
+      height: 12px;
+      position: relative;
+      font-size: 10.5px;
+      line-height: 12px;
+      font-weight: 500;
+      letter-spacing: 0.1px;
+      color: #0d0d0d;
+      white-space: nowrap;
+    }
+
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <!-- 静态底层：轮播区以外的一切都由它显示，永远不动 -->
+    <img class="bg-layer" src="assets/ref_d1_2x_nav4.jpg" alt="" />
+
+    <!-- 轮播层：只在顶部区域内交叉淡入 -->
+    <div class="carousel" id="carousel">
+      <img class="slide on" src="assets/ref_d1_2x_nav4.jpg" alt="" />
+      <img class="slide" src="assets/ref_d2_2x_nav4.jpg" alt="" />
+      <img class="slide" src="assets/ref_d3_2x_nav4.jpg" alt="" />
+      <img class="slide" src="assets/ref_d4_2x_nav4.jpg" alt="" />
+      <img class="slide" src="assets/ref_d5_2x_nav4.jpg" alt="" />
+    </div>
+
+    <!-- 轮播图点击/滑动区域 -->
+    <div class="swipe-zone" id="swipeZone" aria-label="轮播图切换"></div>
+
+    <!-- 轮播圆点热区（背景图里已画出圆点，这里只负责点击） -->
+    <button class="hot dot-hot" data-i="0" style="left:174px" aria-label="第1张"></button>
+    <button class="hot dot-hot" data-i="1" style="left:190px" aria-label="第2张"></button>
+    <button class="hot dot-hot" data-i="2" style="left:207px" aria-label="第3张"></button>
+    <button class="hot dot-hot" data-i="3" style="left:223px" aria-label="第4张"></button>
+    <button class="hot dot-hot" data-i="4" style="left:239px" aria-label="第5张"></button>
+
+    <!-- 频道标签热区 -->
+    <button class="hot" style="left:8px;top:84px;width:52px;height:32px" aria-label="推荐"></button>
+    <button class="hot" style="left:62px;top:84px;width:52px;height:32px" aria-label="此刻"></button>
+    <button class="hot" style="left:116px;top:84px;width:52px;height:32px" aria-label="活动"></button>
+    <button class="hot" style="left:170px;top:84px;width:52px;height:32px" aria-label="群组"></button>
+
+    <!-- 搜索框热区 -->
+    <button class="hot" style="left:16px;top:22px;width:324px;height:42px" aria-label="搜索"></button>
+
+    <!-- 底部胶囊导航 -->
+    <nav class="tabbar" aria-label="底部导航">
+      <button class="tab active" type="button" aria-label="发现">
+        <span class="ico">
+            <svg width="20.8" height="20.8" viewBox="0 0 24 24" fill="none">
+            <rect x="0.9" y="0.9" width="8.7" height="8.7" stroke="#000" stroke-width="1.8"/>
+            <rect x="13.5" y="0" width="10.5" height="10.5" fill="#000"/>
+            <rect x="0" y="13.5" width="10.5" height="10.5" fill="#000"/>
+            <rect x="13.5" y="13.5" width="10.5" height="10.5" fill="#000"/>
+            </svg>
+        </span>
+        <span class="lbl">发现</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='service.html'" aria-label="服务">
+        <span class="ico">
+            <svg width="31.6" height="19.6" viewBox="0 0 79 49" fill="none">
+            <path fill="#000" fill-rule="evenodd" d="M44.73,0.00L45.00,-0.16L47.00,-0.25L67.00,-0.25L69.00,-0.08L70.00,0.50L71.00,1.49L78.28,10.00L78.48,11.00L78.51,12.00L78.46,13.00L78.16,14.00L59.58,36.00L58.56,37.00L58.00,37.37L57.00,37.56L56.00,37.45L55.00,36.77L52.51,34.00L36.49,15.00L35.69,14.00L35.10,13.00L34.82,12.00L34.99,11.00L35.51,10.00L43.00,1.32L44.00,0.38ZM20.94,9.00L22.00,8.84L26.00,8.70L27.00,8.89L27.14,9.00L27.33,10.00L27.20,11.00L27.00,11.22L26.00,11.58L23.00,11.69L22.00,11.87L20.00,12.68L18.12,14.00L17.00,15.17L12.46,21.00L12.67,22.00L13.00,22.25L14.00,22.29L37.00,22.38L38.00,22.99L41.78,27.00L42.54,28.00L42.00,28.45L41.00,28.49L28.00,28.42L20.00,28.63L19.00,28.81L18.00,29.44L17.52,30.00L17.64,32.00L18.66,34.00L20.00,35.50L21.00,36.26L22.00,36.49L28.00,37.27L35.00,37.36L40.00,37.11L44.00,36.44L45.00,36.12L46.00,35.39L47.00,34.31L48.00,33.74L50.28,36.00L54.96,41.00L56.00,41.45L57.00,41.54L58.00,41.27L59.49,40.00L63.00,36.33L64.00,35.88L64.11,36.00L64.22,37.00L64.25,45.00L64.09,47.00L63.53,48.00L63.00,48.41L62.00,48.52L58.00,48.54L55.00,48.52L54.00,48.23L53.72,48.00L53.37,47.00L54.00,46.06L56.00,45.35L57.00,44.80L59.00,44.24L61.00,43.06L61.00,42.91L60.00,42.25L55.00,43.43L54.00,43.49L12.00,43.46L11.00,43.45L10.00,43.27L6.00,42.22L5.00,42.64L4.79,43.00L5.00,43.25L7.00,44.28L9.00,44.92L10.00,45.46L11.00,45.68L11.70,46.00L12.00,46.24L12.52,47.00L12.15,48.00L11.00,48.52L6.00,48.53L3.00,48.48L2.22,48.00L1.73,47.00L1.60,46.00L1.67,30.00L1.80,29.00L2.27,28.00L2.45,27.00L3.46,25.00L4.94,23.00L4.76,22.00L4.00,21.57L1.00,20.38L0.00,19.75L-0.49,19.00L-0.35,18.00L0.00,17.59L1.00,17.01L2.00,16.64L4.00,16.53L6.00,16.72L7.00,16.94L8.00,17.43L9.00,18.46L10.00,18.71L15.87,12.00L16.93,11.00L19.00,9.62ZM4.16,27.00L5.00,26.63L10.00,28.73L12.50,30.00L13.40,31.00L14.44,34.00L14.92,35.00L14.52,36.00L14.00,36.13L10.00,35.36L9.00,34.90L7.00,34.29L4.79,33.00L3.79,32.00L3.50,31.00L3.39,30.00L3.52,28.00ZM67.78,7.00L68.00,6.77L69.00,7.48L70.00,8.47L73.44,12.00L73.66,13.00L66.12,21.00L64.00,22.97L63.92,22.00L70.11,13.00L70.05,12.00L68.08,8.00Z"/>
+            </svg>
+        </span>
+        <span class="lbl">服务</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='index.html'" aria-label="车辆">
+        <span class="ico">
+            <svg width="26.4" height="26.0" viewBox="0 0 66 65" fill="none">
+            <path fill="#000" fill-rule="evenodd" d="M25.08,0.00L27.00,-0.48L29.00,-0.62L34.00,-0.68L38.00,-0.50L39.88,0.00L42.00,0.38L43.00,0.73L45.00,1.45L49.00,3.39L51.00,4.59L55.00,7.74L57.26,10.00L58.09,11.00L60.46,14.00L60.95,15.00L61.63,16.00L63.57,20.00L64.64,23.00L65.27,26.00L65.51,28.00L65.61,32.00L65.48,37.00L65.23,39.00L64.55,42.00L64.00,43.25L63.46,45.00L61.41,49.00L59.47,52.00L57.00,54.88L54.86,57.00L52.00,59.40L49.00,61.27L47.00,62.32L44.00,63.66L43.00,63.84L42.00,64.29L41.00,64.56L33.00,64.68L24.00,64.56L23.00,64.30L22.00,63.85L21.00,63.63L19.73,63.00L18.00,62.40L17.48,62.00L16.00,61.32L13.00,59.40L10.00,56.86L8.13,55.00L5.58,52.00L3.53,49.00L2.47,47.00L1.54,45.00L0.23,41.00L-0.50,37.00L-0.57,35.00L-0.56,29.00L-0.27,26.00L0.40,23.00L1.43,20.00L3.38,16.00L5.33,13.00L6.90,11.00L9.00,8.66L14.00,4.55L15.00,4.09L17.00,2.83L20.00,1.44L23.00,0.38ZM25.68,4.00L28.00,3.59L30.00,3.40L31.00,3.59L31.24,4.00L30.93,5.00L30.46,8.00L30.17,11.00L29.56,14.00L29.03,19.00L28.77,20.00L27.55,29.00L27.00,30.08L26.00,30.74L9.00,44.13L7.00,45.49L6.27,45.00L6.00,44.59L4.93,42.00L3.86,38.00L3.52,35.00L3.52,30.00L3.82,27.00L4.59,24.00L6.00,20.19L7.00,18.14L8.98,15.00L11.61,12.00L14.91,9.00L18.00,6.96L19.00,6.54L20.00,5.93L22.31,5.00ZM33.84,4.00L34.00,3.74L35.00,3.41L39.11,4.00L42.49,5.00L45.00,5.96L46.00,6.60L47.00,6.98L50.00,8.98L52.35,11.00L54.00,12.67L56.00,15.18L58.00,18.16L59.30,21.00L60.41,24.00L61.29,28.00L61.54,32.00L61.40,36.00L61.00,38.49L60.33,41.00L59.00,44.61L58.79,45.00L58.00,45.48L56.00,44.13L54.00,42.44L47.00,37.10L38.00,29.93L37.51,29.00L37.19,26.00L36.62,23.00L36.34,20.00L35.77,17.00L35.53,14.00L34.92,11.00L34.39,6.00ZM30.51,39.00L32.00,38.52L33.00,38.56L37.00,40.00L38.00,40.55L39.49,41.00L40.00,41.35L41.92,42.00L43.00,42.58L44.34,43.00L45.00,43.41L46.81,44.00L48.00,44.58L49.00,44.88L50.00,45.45L51.69,46.00L55.00,47.45L56.00,47.76L56.42,48.00L56.44,49.00L54.11,52.00L53.14,53.00L52.00,54.11L49.64,56.00L48.00,57.17L47.00,57.64L46.55,58.00L44.00,59.26L43.00,59.55L42.00,60.04L39.00,60.75L38.00,61.17L37.00,61.33L32.00,61.50L27.00,61.20L25.00,60.57L23.00,60.12L22.00,59.59L20.34,59.00L18.38,58.00L16.65,57.00L14.00,55.04L12.79,54.00L11.00,52.18L8.42,49.00L8.81,48.00L9.00,47.89L13.00,46.38L16.04,45.00L18.00,44.34L19.00,43.75L20.00,43.52L21.00,42.89L22.00,42.62L23.19,42.00L25.00,41.39L25.60,41.00L27.00,40.56L28.00,39.97L29.00,39.73Z"/>
+            </svg>
+        </span>
+        <span class="lbl">车辆</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='shop.html'" aria-label="商店">
+        <span class="ico">
+            <svg width="24.0" height="22.8" viewBox="0 0 60 57" fill="none">
+            <path fill="#000" fill-rule="evenodd" d="M6.64,10.00L7.00,9.76L8.00,9.63L17.00,9.70L17.33,10.00L17.32,13.00L17.16,14.00L16.61,15.00L16.38,16.00L16.44,17.00L17.58,19.00L18.00,19.38L20.00,20.31L21.00,20.27L23.00,19.27L23.99,18.00L24.48,17.00L24.55,16.00L24.29,15.00L23.75,14.00L23.62,13.00L23.57,10.00L24.00,9.71L25.00,9.63L35.00,9.66L35.35,10.00L35.32,13.00L35.11,14.00L34.48,15.00L34.34,16.00L34.37,17.00L34.64,18.00L36.00,19.51L38.00,20.31L39.00,20.26L41.00,19.15L41.87,18.00L42.39,17.00L42.46,16.00L41.65,14.00L41.51,13.00L41.42,10.00L42.00,9.65L51.00,9.62L52.00,9.76L52.30,10.00L52.75,11.00L53.00,12.39L54.66,23.00L55.12,25.00L55.64,29.00L56.13,31.00L56.59,35.00L57.13,37.00L57.58,41.00L58.09,43.00L58.54,47.00L59.00,48.51L59.21,51.00L59.13,52.00L58.47,53.00L55.04,56.00L54.00,56.29L5.00,56.28L4.00,56.16L3.73,56.00L0.00,52.55L-0.19,52.00L-0.24,51.00L0.00,48.10L1.66,38.00L2.00,34.91L2.64,32.00L3.00,28.51L3.65,26.00L3.90,23.00L4.61,20.00L4.88,17.00L5.49,15.00L5.90,11.00ZM22.91,0.00L24.00,-0.26L25.00,-0.32L34.00,-0.31L36.00,-0.00L37.43,1.00L38.25,2.00L39.10,4.00L39.16,16.00L39.00,16.49L38.26,17.00L38.00,17.05L37.56,16.00L37.60,5.00L37.45,4.00L36.88,3.00L35.98,2.00L35.00,1.38L34.00,1.18L26.00,1.13L24.00,1.34L23.00,1.79L21.78,3.00L21.36,4.00L21.19,7.00L21.27,16.00L21.00,16.61L19.99,17.00L19.65,16.00L19.67,5.00L19.77,4.00L20.00,3.12L21.00,1.40L21.37,1.00Z"/>
+            </svg>
+        </span>
+        <span class="lbl">商店</span>
+      </button>
+      <button class="tab" type="button" onclick="location.href='profile.html'" aria-label="我的">
+        <span class="ico">
+            <svg width="26.0" height="22.8" viewBox="0 0 65 57" fill="none">
+            <path fill="#000" fill-rule="evenodd" d="M11.52,31.00L13.00,30.55L15.00,30.24L16.00,30.31L18.00,32.18L19.07,33.00L21.00,34.36L23.00,35.39L26.00,36.57L28.00,36.87L30.00,37.35L31.00,37.42L33.00,37.42L35.00,37.24L38.00,36.59L39.00,36.30L40.00,35.79L41.00,35.52L42.00,34.92L43.00,34.52L45.00,33.21L46.00,32.44L48.00,30.51L49.00,30.15L52.00,30.64L54.00,31.26L56.00,31.69L63.00,33.94L64.00,34.69L64.22,35.00L64.43,36.00L64.41,38.00L64.21,40.00L63.50,42.00L63.01,44.00L62.56,45.00L62.12,47.00L61.63,48.00L61.21,50.00L60.67,51.00L60.25,53.00L59.79,54.00L59.32,56.00L59.00,56.29L58.00,56.40L6.00,56.41L5.00,56.12L4.88,56.00L4.44,54.00L3.99,53.00L3.48,51.00L3.00,49.82L2.55,48.00L1.85,46.00L-0.20,39.00L-0.40,38.00L-0.42,36.00L0.05,35.00L1.00,34.21L1.47,34.00L9.00,31.59ZM27.38,0.00L28.00,-0.20L30.00,-0.39L35.00,-0.36L36.00,-0.27L36.98,0.00L39.00,0.79L41.00,1.88L42.37,3.00L44.00,4.61L45.63,7.00L46.60,9.00L47.23,11.00L47.40,12.00L47.51,15.00L47.36,17.00L46.43,20.00L45.00,22.58L44.00,23.91L42.98,25.00L41.82,26.00L40.00,27.29L39.00,27.70L38.00,28.29L37.00,28.49L35.58,29.00L34.00,29.33L31.00,29.33L29.00,29.05L26.00,28.04L23.00,26.31L20.52,24.00L19.00,21.93L17.58,19.00L17.17,17.00L16.83,16.00L16.80,13.00L17.73,9.00L18.31,8.00L18.67,7.00L20.00,5.13L22.00,2.97L25.00,0.93Z"/>
+            </svg>
+        </span>
+        <span class="lbl">我的</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var phoneFrame = document.querySelector('.phone');
+      function fit() {
+        var h = window.__vwH();
+        var w = window.innerWidth || 428;
+        var s = w >= 600 ? Math.min(1, w / 428, h / 926) : w / 428;
+        var ph = document.querySelector('.phone');
+        /* 16:9 机型：纵向贴合比（首帧脚本按真实可用高度算好；全面屏时等于 s，等比不变形） */
+        var sy = (window.__syScale ? window.__syScale(s) : s);
+        if (ph) {
+          ph.style.transformOrigin = 'top center';
+          ph.style.transform = 'scale(' + s + ',' + sy + ')';
+        }
+        document.body.style.height = (926 * Math.min(s, sy)) + 'px';
+        var st = document.documentElement.style;
+        st.setProperty('--s', s);
+        if (sy >= s) st.setProperty('--gap', Math.max(0, h - 926 * s) + 'px');
+      }
+      fit();
+      requestAnimationFrame(fit);
+      [80, 200, 450, 900, 1600].forEach(function (t) { setTimeout(fit, t); });
+      window.addEventListener('resize', fit);
+      window.addEventListener('pageshow', fit);
+      window.addEventListener('orientationchange', fit);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+    })();
+
+    (function () {
+      var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+      var zone = document.getElementById('swipeZone');
+      var cur = 0;
+      var timer = null;
+      var DELAY = 3200;      // 轮播间隔
+      var FADE = 620;        // 交叉淡入时长，与 CSS transition 保持一致
+      var busy = false;
+
+      slides.forEach(function (im, i) { im.style.zIndex = i; });
+
+      function show(i) {
+        var next = (i + slides.length) % slides.length;
+        if (next === cur || busy) { return; }
+        cur = next;
+        busy = true;
+        slides.forEach(function (el, idx) {
+          el.classList.toggle('on', idx === cur);
+        });
+        setTimeout(function () { busy = false; }, FADE + 40);
+      }
+
+      function startAuto() {
+        if (timer) return;
+        timer = setInterval(function () { show(cur + 1); }, DELAY);
+      }
+
+      function stopAuto() {
+        if (timer) { clearInterval(timer); timer = null; }
+      }
+
+      function resetAuto() {
+        stopAuto();
+        startAuto();
+      }
+
+      document.querySelectorAll('.dot-hot').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          show(Number(btn.dataset.i));
+          resetAuto();
+        });
+      });
+
+      var startX = 0;
+      var suppressClick = false;
+      zone.addEventListener('touchstart', function (e) {
+        stopAuto();
+        startX = e.touches[0].clientX;
+      }, { passive: true });
+      zone.addEventListener('touchend', function (e) {
+        var dx = e.changedTouches[0].clientX - startX;
+        if (Math.abs(dx) > 30) {
+          show(cur + (dx < 0 ? 1 : -1));
+          suppressClick = true;
+          setTimeout(function () { suppressClick = false; }, 350);
+        }
+        resetAuto();
+      }, { passive: true });
+      zone.addEventListener('click', function (e) {
+        if (suppressClick) return;
+        var r = zone.getBoundingClientRect();
+        show(cur + (e.clientX - r.left > r.width / 2 ? 1 : -1));
+        resetAuto();
+      });
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) stopAuto(); else startAuto();
+      });
+
+      startAuto();
+    })();
+  </script>
+</body>
+</html>
