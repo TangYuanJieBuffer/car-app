@@ -565,10 +565,9 @@ jobs:
           set -o pipefail
           mkdir -p _ci _out
           # 每行: 工程目录|target|ipa文件名
-          LIST="porsche-911-ios|Porsche911|Porsche911-unsigned.ipa
+          LIST="benz-S480-ios|BenzS480|BenzS480-unsigned.ipa
           benz-GLS480-ios|BenzGLS480|BenzGLS480-unsigned.ipa
-          porsche-cayenne-ios|PorscheCayenne|PorscheCayenne-unsigned.ipa
-          porsche-panamera-ios|PorschePanamera|PorschePanamera-unsigned.ipa"
+          benz-GLE450-ios|BenzGLE450|BenzGLE450-unsigned.ipa"
           echo "$LIST" | while IFS='|' read -r dir target ipa; do
             [ -z "$dir" ] && continue
             echo "===== BUILD $target ====="
