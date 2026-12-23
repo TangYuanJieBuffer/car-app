@@ -30,7 +30,6 @@ struct CarProvider: TimelineProvider {
         // 预生成未来 60 分钟每分钟一条，时间自动更新；到期后系统再请求新时间线
         var entries: [CarEntry] = []
         var cur = cal.date(bySetting: .second, value: 0, of: now) ?? now
-        if cur < now { cur = cal.date(byAdding: .minute, value: 1, to: cur) ?? now }
         for _ in 0..<60 {
             entries.append(CarEntry(date: cur))
             cur = cal.date(byAdding: .minute, value: 1, to: cur) ?? cur
