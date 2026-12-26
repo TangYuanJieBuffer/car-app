@@ -7,7 +7,10 @@ final class RootViewController: UIViewController {
     private var webView: WKWebView!
     private var schemeHandler: LocalSchemeHandler!
 
-    override var prefersStatusBarHidden: Bool { true }
+    // 显示 iOS 系统顶部状态栏（通知栏）与底部 Home 指示栏（系统返回栏）
+    override var prefersStatusBarHidden: Bool { false }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
+    override var prefersHomeIndicatorAutoHidden: Bool { false }
     override var preferredStatusBarUpdateAnimation: UIStatusBarAnimation { .none }
 
     // 无 Mac 时抓不到 Safari 调试器，用「摇一摇」把页面报错弹出来

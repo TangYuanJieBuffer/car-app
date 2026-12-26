@@ -8,7 +8,6 @@ struct BenzApp: App {
     var body: some Scene {
         WindowGroup {
             WebRoot()
-                .ignoresSafeArea()
                 .preferredColorScheme(.light)
         }
     }

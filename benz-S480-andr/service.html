@@ -357,6 +357,72 @@
       letter-spacing: .2px;
     }
 
+    /* 服务地址（可编辑） */
+    .svc-addr {
+      display: flex; align-items: center; gap: 11px;
+      min-height: 62px; margin: 16px 0 6px; padding: 10px 13px;
+      border-radius: 16px; background: #fff;
+      box-shadow: 0 1px 3px rgba(23, 25, 29, .04);
+      cursor: pointer;
+    }
+    .sa-ic {
+      width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px;
+      background: #f2f3f5; display: grid; place-items: center;
+    }
+    .sa-main { flex: 1; min-width: 0; }
+    .sa-lbl { display: block; font-size: 10.5px; color: #8b909a; line-height: 14px; }
+    .sa-val {
+      display: block; margin-top: 3px; font-size: 13px; font-weight: 600;
+      color: #17191d; line-height: 17px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .sa-edit {
+      flex: 0 0 auto; border: 0; padding: 6px 11px; border-radius: 9px;
+      background: #f2f3f5; color: #3b404a; font-family: inherit;
+      font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+
+    /* 地址编辑弹层 */
+    .svc-mask {
+      position: absolute; inset: 0; z-index: 58;
+      background: rgba(10, 14, 22, .42); opacity: 0; pointer-events: none;
+      transition: opacity .25s ease;
+    }
+    .svc-sheet {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 60;
+      padding: 0 18px 22px; border-radius: 22px 22px 0 0; background: #fff;
+      box-shadow: 0 -12px 36px rgba(15, 20, 30, .16);
+      transform: translateY(102%);
+      transition: transform .32s cubic-bezier(.22, 1, .36, 1);
+      color: #17191d;
+    }
+    body.svc-open .svc-mask { opacity: 1; pointer-events: auto; }
+    body.svc-open .svc-sheet { transform: translateY(0); }
+    .ss-hd { display: flex; align-items: center; justify-content: space-between; height: 54px; font-size: 16px; font-weight: 600; }
+    .ss-x { border: 0; background: none; color: #8b909a; font-size: 16px; cursor: pointer; }
+    .ss-row { display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #eef0f3; }
+    .ss-row .lbl { flex: 0 0 62px; font-size: 13px; color: #6e7480; }
+    .ss-row input {
+      flex: 1; min-width: 0; border: 0; background: none; text-align: right;
+      font-family: inherit; font-size: 13.5px; font-weight: 500;
+      color: #17191d; outline: none; padding: 10px 0;
+    }
+    .ss-row input::placeholder { color: #b3b8c2; font-weight: 400; }
+    .ss-coord { flex: 1; font-size: 11.5px; color: #8b909a; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ss-pick {
+      flex: 0 0 auto; border: 0; border-radius: 8px; background: #f2f3f5;
+      color: #17191d; font-family: inherit; font-size: 12px; font-weight: 600;
+      padding: 8px 10px; cursor: pointer;
+    }
+    .ss-ft { display: flex; gap: 10px; margin-top: 16px; }
+    .ss-ft button { flex: 1; height: 42px; border: 0; border-radius: 11px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .ss-reset { flex: 0 0 74px !important; background: #f2f3f5; color: #6e7480; }
+    .ss-cancel { background: #f2f3f5; color: #3b404a; }
+    .ss-save { background: #17191d; color: #fff; }
+
+    .body .store { height: auto; min-height: 80px; padding: 10px 14px; cursor: pointer; }
+    .store-addr { margin-top: 3px; font-size: 10.5px; color: #8b909a; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
     /* 门店列表 */
     .store {
       display: flex;
@@ -428,7 +494,7 @@
       position: absolute;
       left: 22px;
       right: 22px;
-      bottom: 31px;
+      bottom: 23px;
       height: 66px;
       border-radius: 33px;
       background: #fefefe;
@@ -577,6 +643,18 @@
         <button class="hero-btn" type="button" onclick="alert('已为你预约保养，稍后顾问与你联系')">立即预约</button>
       </section>
 
+      <!-- 服务地址（可点击编辑） -->
+      <div class="svc-addr" id="svcAddr" role="button" tabindex="0" aria-label="编辑服务地址">
+        <span class="sa-ic" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+            <path d="M10 18s6-5.5 6-10a6 6 0 1 0-12 0c0 4.5 6 10 6 10z" stroke="#6e7480" stroke-width="1.5"/>
+            <circle cx="10" cy="8" r="2.1" stroke="#6e7480" stroke-width="1.5"/>
+          </svg>
+        </span>
+        <span class="sa-main"><span class="sa-lbl">服务地址</span><span class="sa-val" id="svcAddrVal">北京市朝阳区朝阳街东坝</span></span>
+        <button class="sa-edit" type="button">编辑</button>
+      </div>
+
       <!-- 服务入口 -->
       <div class="sec-title"><h2>常用服务</h2><span>全部 8 项</span></div>
       <div class="grid">
@@ -656,6 +734,7 @@
         <div class="store-main">
           <div class="store-name">北京朝阳奔驰中心</div>
           <div class="store-sub">保养 · 维修 · 配件</div>
+          <div class="store-addr">北京市朝阳区望京街 9 号</div>
         </div>
         <div class="store-far">2.4 km</div>
       </div>
@@ -670,10 +749,22 @@
         <div class="store-main">
           <div class="store-name">北京海淀奔驰中心</div>
           <div class="store-sub">保养 · 钣喷 · 续保</div>
+          <div class="store-addr">北京市海淀区中关村大街 27 号</div>
         </div>
         <div class="store-far">6.8 km</div>
       </div>
 
+    </div>
+
+    <!-- 地址编辑弹层 -->
+    <div class="svc-mask" id="svcMask"></div>
+    <div class="svc-sheet" id="svcSheet" role="dialog" aria-label="编辑地址">
+      <div class="ss-hd"><span id="ssTitle">编辑服务地址</span><button class="ss-x" id="ssX" type="button" aria-label="关闭">✕</button></div>
+      <label class="ss-row"><span class="lbl">名称</span><input id="ssName" type="text" placeholder="地点名称" /></label>
+      <label class="ss-row"><span class="lbl">地址</span><input id="ssAddr" type="text" placeholder="详细地址" /></label>
+      <label class="ss-row"><span class="lbl">距离</span><input id="ssFar" type="text" placeholder="如 2.4 km" /></label>
+      <div class="ss-row"><span class="lbl">位置</span><span class="ss-coord" id="ssCoord"></span><button class="ss-pick" id="ssPick" type="button">地图选点</button></div>
+      <div class="ss-ft"><button class="ss-reset" id="ssReset" type="button">重置</button><button class="ss-cancel" id="ssCancel" type="button">取消</button><button class="ss-save" id="ssSave" type="button">保存</button></div>
     </div>
 
     <!-- 底部胶囊导航 -->
@@ -765,6 +856,133 @@
       window.addEventListener('pageshow', fit);
       window.addEventListener('orientationchange', fit);
       if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+
+      // ---- 服务地址 / 门店地址：可编辑文字、可地图选点改位置 ----
+      (function () {
+        var KEY = "app.service.v1", MAPKEY = "app.map.v1", DRAFT = "app.service.draft.v1";
+        var DEF = {
+          main: { name: "东坝", addr: "北京市朝阳区朝阳街东坝", far: "", lon: 116.5312, lat: 39.9541 },
+          stores: [
+            { name: "北京朝阳奔驰中心", addr: "北京市朝阳区望京街 9 号", far: "2.4 km" },
+            { name: "北京海淀奔驰中心", addr: "北京市海淀区中关村大街 27 号", far: "6.8 km" }
+          ]
+        };
+        function load(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+        var data = load(KEY) || {};
+        if (!data.main) data.main = {};
+        if (!Array.isArray(data.stores)) data.stores = [null, null];
+
+        var addrEl = document.getElementById("svcAddrVal");
+        var addrCard = document.getElementById("svcAddr");
+        var titleEl = document.getElementById("ssTitle");
+        var iName = document.getElementById("ssName"), iAddr = document.getElementById("ssAddr"),
+            iFar = document.getElementById("ssFar"), coordEl = document.getElementById("ssCoord"),
+            btnPick = document.getElementById("ssPick");
+        var target = "main", coord = null;
+
+        function getDef(t) { return t === "main" ? DEF.main : (DEF.stores[+t] || DEF.stores[0]); }
+        function getCur(t) {
+          var o = t === "main" ? data.main : data.stores[+t];
+          var d = getDef(t);
+          o = o || {};
+          return {
+            name: o.name || d.name, addr: o.addr || d.addr, far: o.far || d.far,
+            lon: isFinite(o.lon) ? +o.lon : d.lon, lat: isFinite(o.lat) ? +o.lat : d.lat
+          };
+        }
+        function paint() {
+          if (addrEl) {
+            var m = getCur("main");
+            addrEl.textContent = m.addr || m.name || DEF.main.addr;
+          }
+          var stores = document.querySelectorAll(".store");
+          for (var i = 0; i < stores.length; i++) {
+            var c = getCur(String(i));
+            var a = stores[i].querySelector(".store-addr");
+            var n = stores[i].querySelector(".store-name");
+            var f = stores[i].querySelector(".store-far");
+            if (a) a.textContent = c.addr;
+            if (n) n.textContent = c.name;
+            if (f) f.textContent = c.far;
+          }
+        }
+        function setCoord(c) {
+          coord = (c && isFinite(c.lon) && isFinite(c.lat)) ? { lon: +c.lon, lat: +c.lat } : null;
+          coordEl.textContent = coord ? (coord.lon.toFixed(5) + ", " + coord.lat.toFixed(5)) : "未选点";
+        }
+        function openEdit(t) {
+          target = t;
+          var c = getCur(t);
+          titleEl.textContent = t === "main" ? "编辑服务地址" : "编辑门店地址";
+          iName.value = c.name || "";
+          iAddr.value = c.addr || "";
+          iFar.value = c.far || "";
+          setCoord(c);
+          btnPick.hidden = false;
+          document.body.classList.add("svc-open");
+        }
+        function close() { document.body.classList.remove("svc-open"); }
+        function save() {
+          var o = { name: iName.value.trim(), addr: iAddr.value.trim(), far: iFar.value.trim() };
+          if (coord) { o.lon = coord.lon; o.lat = coord.lat; }
+          if (target === "main") data.main = o; else data.stores[+target] = o;
+          try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+          paint();
+          close();
+        }
+        function reset() {
+          var d = getDef(target);
+          iName.value = d.name; iAddr.value = d.addr; iFar.value = d.far || "";
+          setCoord(target === "main" ? d : null);
+        }
+
+        // 从首页地图选点返回后，把选点结果回填到刚才编辑的地址项
+        function syncFromMap() {
+          var draft = load(DRAFT);
+          if (!draft) return;
+          var m = load(MAPKEY), t = draft.target || "main";
+          var o = (t === "main" ? data.main : data.stores[+t]) || {};
+          if (m && isFinite(+m.lon) && isFinite(+m.lat)) {
+            o.lon = +m.lon; o.lat = +m.lat;
+            o.name = m.name || draft.name || o.name || "";
+            o.addr = m.addr || m.name || draft.addr || o.addr || "";
+          }
+          if (draft.far) o.far = draft.far;
+          if (t === "main") data.main = o; else data.stores[+t] = o;
+          try {
+            localStorage.setItem(KEY, JSON.stringify(data));
+            localStorage.removeItem(DRAFT);
+          } catch (e) {}
+        }
+        syncFromMap();
+
+        if (addrCard) addrCard.addEventListener("click", function () { openEdit("main"); });
+        var stores = document.querySelectorAll(".store");
+        for (var i = 0; i < stores.length; i++) {
+          (function (t) {
+            stores[t].addEventListener("click", function () { openEdit(String(t)); });
+          })(i);
+        }
+        document.getElementById("svcMask").addEventListener("click", close);
+        document.getElementById("ssX").addEventListener("click", close);
+        document.getElementById("ssCancel").addEventListener("click", close);
+        document.getElementById("ssSave").addEventListener("click", save);
+        document.getElementById("ssReset").addEventListener("click", reset);
+        btnPick.addEventListener("click", function () {
+          try {
+            localStorage.setItem(DRAFT, JSON.stringify({
+              target: target, name: iName.value.trim(), addr: iAddr.value.trim(), far: iFar.value.trim()
+            }));
+          } catch (e) {}
+          location.href = "index.html#pick";
+        });
+
+        paint();
+        window.addEventListener("pageshow", function () { syncFromMap(); paint(); });
+        window.addEventListener("storage", function (e) {
+          if (!e.key || e.key === KEY) { data = load(KEY) || data; paint(); }
+        });
+      })();
     })();
   </script>
 </body>

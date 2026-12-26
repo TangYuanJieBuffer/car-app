@@ -37,7 +37,8 @@
     guard();
     window.addEventListener('pageshow', function (e) { if (e.persisted) guard(); });
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) guard();
+      if (document.hidden) return;
+      setTimeout(function () { if (!document.hidden) guard(); }, 500);
     });
   })();
   </script>
@@ -125,7 +126,21 @@
       z-index: 10;
     }
 
-    /* ---------- 车辆管理卡片：与 E300L 同款浅色玻璃渐变背景 + 深色文字 ---------- */
+    /* 车辆管理卡片（我的页）：按设计稿 1:1 复刻（背景 / 字体 / 间距） */
+    @font-face {
+      font-family: "Noto Sans SC Card";
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url("assets/fonts/NotoSansSC-card-500.ttf") format("truetype");
+    }
+    @font-face {
+      font-family: "Noto Sans SC Card";
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url("assets/fonts/NotoSansSC-card-700.ttf") format("truetype");
+    }
     .garage-card {
       position: absolute;
       left: 16px;
@@ -174,9 +189,9 @@
     }
     .garage-card .gc-car {
       position: absolute;
-      right: 0;
-      bottom: 22.7px;
-      width: 132px;
+      right: 11.4px;
+      bottom: 18.7px;
+      width: 129.7px;
       height: auto;
       display: block;
     }
@@ -228,13 +243,13 @@
     .avatar-img.on { display: block; }
     .badge {
       position: absolute;
-      left: 85px;
-      top: 111px;
-      width: 22px;
-      height: 22px;
+      left: 86px;
+      top: 107px;
+      width: 25px;
+      height: 25px;
       border: 0;
       padding: 0;
-      background: url("assets/avatar-badge.png") center / 22px 22px no-repeat;
+      background: url("assets/avatar-badge.png") center / 25px 25px no-repeat;
       cursor: pointer;
       z-index: 13;
     }
@@ -347,6 +362,22 @@
     .row input[type=number]::-webkit-outer-spin-button,
     .row input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
+
+    /* 坐标点位置 X/Y */
+    .row.dot-row .lbl { flex: 0 0 auto; margin-right: 10px; }
+    .dot-xy { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: flex-end; }
+    .dot-xy input {
+      flex: 0 0 50px; width: 50px; min-width: 0; text-align: right;
+      padding: 10px 5px; border-radius: 8px;
+      background: rgba(255, 255, 255, .08);
+    }
+    .dot-xy em { font-style: normal; font-size: 12px; color: rgba(255, 255, 255, .42); }
+    .dot-xy button {
+      border: 0; background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .62);
+      font-family: inherit; font-size: 11.5px; line-height: 1;
+      padding: 8px 8px; border-radius: 7px; cursor: pointer;
+    }
+
     /* 地图距离：小数输入 + 米/公里切换 */
     .row.dist-row .lbl { flex: 0 0 auto; margin-right: 10px; }
     .row.dist-row input { flex: 1 1 auto; min-width: 54px; padding-right: 10px; }
@@ -436,11 +467,10 @@
       .phone { border-radius: 36px; box-shadow: 0 30px 90px rgba(0, 0, 0, .52); }
     }
     @media (max-width: 599px) {
-      /* 视口高于 926px 时，只在 --gap 高度内由画布最后一行颜色淡到页面底色，不留深色底 */
+      /* 画布外区域与参考图底部两侧浅灰同源，底栏下沿无白隙 */
       html, body {
-        background-color: #e8e9ed;
-        /* 画布下方 --gap 高度内：由画布最后一行颜色过渡到页面底色，接缝无硬边、无深色块 */
-        background-image: linear-gradient(180deg, rgb(186, 186, 186) 0%, #e8e9ed 55%, #e8e9ed 100%);
+        background-color: #edeef0;
+        background-image: linear-gradient(180deg, rgb(237, 238, 242) 0%, #edeef0 100%);
         background-repeat: no-repeat;
         background-size: 100% var(--gap, 0px);
         background-position: left bottom;
@@ -464,12 +494,25 @@
       }
     }
 
+    /* 胶囊下方：白色大圆角卡片从列表底沿无缝延续到屏幕底部、两侧浅灰（不绘制系统 Home 指示条） */
+    .bottom-strip {
+      position: absolute;
+      left: 18.4px;
+      right: 18.4px;
+      top: 810px;
+      bottom: 8.7px;
+      background: #fff;
+      border-radius: 0 0 22px 22px;
+      z-index: 6;
+      pointer-events: none;
+    }
+
     /* ---------- floating tab bar：5 项胶囊（参考图 432x99 实测 1:1） ---------- */
     .tabbar {
       position: absolute;
       left: 22px;
       right: 22px;
-      bottom: 31px;
+      bottom: 23px;
       height: 66px;
       border-radius: 33px;
       background: #fefefe;
@@ -575,7 +618,7 @@
     <div class="garage-card" aria-hidden="true">
       <div class="gc-label">车辆管理<svg class="gc-arrow" viewBox="0 0 8 14" aria-hidden="true"><path d="M1.4 1.6 L6.4 7 L1.4 12.4" fill="none" stroke="#0b0e13" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <div class="gc-name">梅赛德斯-迈巴赫 GLS 480</div>
-      <img class="gc-car" src="assets/car-gl480.png" style="width:124px;bottom:19px" alt="" />
+      <img class="gc-car" src="assets/car-gl480.png" alt="" />
     </div>
 
 
@@ -646,12 +689,15 @@
       <label class="row"><span class="lbl">车辆续航里程 km</span><input id="fRange" type="number" inputmode="numeric" min="0" placeholder="未设置" /></label>
       <div class="row dist-row"><span class="lbl">地图距离</span><input id="fDist" type="text" inputmode="decimal" autocomplete="off" placeholder="未设置" /><span class="unit-seg" id="fDistUnit"><button type="button" data-u="km" class="on">公里</button><button type="button" data-u="m">米</button></span></div>
 
+      <div class="row dot-row"><span class="lbl">坐标点位置</span><span class="dot-xy"><input id="fDotX" type="number" inputmode="decimal" min="6" max="94" placeholder="39.8" /><em>% X</em><input id="fDotY" type="number" inputmode="decimal" min="6" max="94" placeholder="41.2" /><em>% Y</em><button type="button" id="fDotReset">重置</button></span></div>
       <div class="sheet-ft">
         <button id="btnCancel">取消</button>
         <button id="btnSave">保存</button>
       </div>
     </div>
     <!-- 底部胶囊导航 -->
+    <div class="bottom-strip" aria-hidden="true"></div>
+
     <nav class="tabbar" aria-label="底部导航">
       <button class="tab" type="button" onclick="location.href='discover.html'" aria-label="发现">
         <span class="ico"><img class="tab-ic" src="assets/icons/tab/discover.png" alt="" style="width:20.8px;height:20.8px" /></span>
@@ -841,6 +887,13 @@
         this.value = normDist(this.value);
       });
 
+      function normDot(v, def) {
+        var s = String(v == null ? "" : v).replace(/[^0-9.]/g, "");
+        if (s === "") return "";
+        var n = parseFloat(s);
+        if (!isFinite(n)) return "";
+        return Math.round(Math.max(6, Math.min(94, n)) * 10) / 10;
+      }
       // ---- 打开 / 关闭 ----
       var body = document.body;
       function open() {
@@ -852,6 +905,9 @@
         $("fRange").value = data.range;
         curUnit = data.distUnit === "m" ? "m" : "km";
         $("fDist").value = data.dist || "";
+        $("fDist").value = data.dist || "";
+        $("fDotX").value = data.dotX == null ? "" : data.dotX;
+        $("fDotY").value = data.dotY == null ? "" : data.dotY;
         paintUnit();
         var ap = $("avPick");
         ap.style.backgroundImage = data.avatar ? "url(" + data.avatar + ")" : "none";
@@ -860,6 +916,10 @@
       }
       function close() { body.classList.remove("open"); }
 
+      $("fDotReset").addEventListener("click", function () {
+        $("fDotX").value = "";
+        $("fDotY").value = "";
+      });
       $("hotAvatar").addEventListener("click", open);
       $("badge").addEventListener("click", open);
       $("mask").addEventListener("click", close);
@@ -868,28 +928,35 @@
 
       // ---- 头像选择（居中裁成正方形）----
       var pendingAvatar = null;
+      /* 点击头像个由 <label for="filePick"> 原生唤起选择器（不再用 hidden + JS click） */
       $("filePick").addEventListener("change", function (e) {
         var f = e.target.files && e.target.files[0];
         if (!f) return;
         var fr = new FileReader();
+        fr.onerror = function () { try { e.target.value = ""; } catch (x) {} };
         fr.onload = function () {
           var img = new Image();
+          img.onerror = function () { pendingAvatar = null; };
           img.onload = function () {
-            var S = 256, cv = document.createElement("canvas");
-            cv.width = S; cv.height = S;
-            var ctx = cv.getContext("2d");
-            var side = Math.min(img.width, img.height);
-            ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S);
-            var url = cv.toDataURL("image/jpeg", 0.86);
-            pendingAvatar = url;
-            var ap = $("avPick");
-            ap.style.backgroundImage = "url(" + url + ")";
-            ap.classList.add("has");
+            try {
+              var S = 256, cv = document.createElement("canvas");
+              cv.width = S; cv.height = S;
+              var ctx = cv.getContext("2d");
+              var side = Math.min(img.width, img.height);
+              ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S);
+              var url = cv.toDataURL("image/jpeg", 0.86);
+              pendingAvatar = url;
+              var ap = $("avPick");
+              ap.style.backgroundImage = "url(" + url + ")";
+              ap.classList.add("has");
+            } catch (err) {
+              pendingAvatar = null;
+            }
           };
           img.src = fr.result;
         };
-        fr.readAsDataURL(f);
-        e.target.value = "";
+        try { fr.readAsDataURL(f); } catch (err) {}
+        try { e.target.value = ""; } catch (x) {}
       });
 
       // ---- 同步到 Android 桌面小组件（同源接口 /__w，由 MainActivity 落到 SharedPreferences）----
@@ -902,10 +969,12 @@
           return n === "" ? String(def) : n;
         }
         try {
-          fetch("/__w?model=" + encodeURIComponent(WIDGET_MODEL)
+          if (location.protocol === "http:" || location.protocol === "https:") {
+            fetch("/__w?model=" + encodeURIComponent(WIDGET_MODEL)
             + "&range=" + encodeURIComponent(numOr(data.range, 134))
             + "&fuel=" + encodeURIComponent(numOr(data.fuel, 27)),
             { cache: "no-store" }).catch(function () {});
+          }
         } catch (e) {}
       }
 
@@ -919,6 +988,8 @@
         data.range = ($("fRange").value || "").trim();
         data.dist = normDist($("fDist").value);
         data.distUnit = curUnit;
+        data.dotX = normDot($("fDotX").value, 39.8);
+        data.dotY = normDot($("fDotY").value, 41.2);
         if (pendingAvatar) { data.avatar = pendingAvatar; pendingAvatar = null; }
 
         try {
