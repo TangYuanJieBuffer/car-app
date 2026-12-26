@@ -4,6 +4,7 @@ import WebKit
 /// app://local/... 的资源拦截器：
 /// 1) 静态文件从 App 包内的 www 目录读出（含 mp4 的 Range 支持，否则 <video> 在 WKWebView 里不播）
 /// 2) /__act 由原生代发激活请求，避开网页侧跨域与 ATS 限制（对应安卓的 __act 路由）
+/// 3) /__amap 由原生代取高德 Web 接口，避开 WKWebView 的 CORS 限制（对应安卓的 __amap 路由）
 final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
 
     static let apiBase = URL(string: "http://8.135.59.217:8888")!
@@ -45,6 +46,8 @@ final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
         guard let url = task.request.url else { return }
         if url.path == "/__act" {
             activate(task, url)
+        } else if url.path == "/__amap" {
+            amap(task, url)
         } else {
             serve(task, url)
         }
@@ -129,6 +132,46 @@ final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
             DispatchQueue.main.async {
                 self.send(task, status: 200, mime: "application/json; charset=utf-8",
                           data: payload ?? Data(), extra: ["Cache-Control": "no-store"])
+            }
+        }.resume()
+    }
+
+
+    // MARK: - 高德搜索 / 逆地理编码代理
+
+    private func amap(_ task: WKURLSchemeTask, _ url: URL) {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let q = items.first(where: { $0.name == "q" })?.value ?? ""
+        let fail = "{\"status\":\"0\"}"
+        var target: URL? = nil
+        if !q.isEmpty && !q.hasPrefix("/") {
+            let raw = q.hasPrefix("http://") ? "https://" + String(q.dropFirst(7)) : q
+            if let u = URL(string: raw), let host = u.host?.lowercased(),
+               host == "amap.com" || host.hasSuffix(".amap.com") {
+                target = u
+            }
+        } else if !q.isEmpty {
+            target = URL(string: "https://ditu.amap.com/" + q)
+        }
+        guard let tu = target else {
+            send(task, status: 200, mime: "application/json; charset=utf-8",
+                 data: Data(fail.utf8), extra: ["Access-Control-Allow-Origin": "*"])
+            return
+        }
+        var req = URLRequest(url: tu)
+        req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+                     forHTTPHeaderField: "User-Agent")
+        let host = (tu.host ?? "").lowercased()
+        req.setValue(host.hasPrefix("www.") ? "https://www.amap.com/" : "https://ditu.amap.com/",
+                     forHTTPHeaderField: "Referer")
+        req.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
+
+        session.dataTask(with: req) { [weak self] data, _, _ in
+            guard let self = self else { return }
+            let payload = (data != nil && !data!.isEmpty) ? data! : Data(fail.utf8)
+            DispatchQueue.main.async {
+                self.send(task, status: 200, mime: "application/json; charset=utf-8",
+                          data: payload, extra: ["Access-Control-Allow-Origin": "*"])
             }
         }.resume()
     }

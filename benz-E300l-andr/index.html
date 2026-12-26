@@ -194,13 +194,41 @@
       --lift: var(--ios-lift, 0px);
     }
 
+    /* 固定背景：切换车辆时背景与光带完全不动 */
     .hero-bg {
       position: absolute;
       inset: 0;
-      /* 参考图 1:1 裁切（已擦除状态栏/图标/标题/进度条），车与光带都在图内 */
-      background: url("assets/hero-bg.png") left top / 100% 100% no-repeat,
+      background: url("assets/hero-bg-clean.png?v=202612261405") left top / 100% 100% no-repeat,
         linear-gradient(180deg, #21263e 0%, #333950 22%, #6f7594 55%, #c9cfe0 88%, #d4d8e6 100%);
     }
+
+    /* 车辆图层：四张叠放，切换先淡出再淡入，拖动只轻移当前车，画面里始终只出现一辆车 */
+    .hero-cars {
+      position: absolute;
+      inset: 0;
+      touch-action: pan-y;
+      pointer-events: none;
+    }
+
+    .hero-car {
+      position: absolute;
+      inset: 0;
+      background: left top / 100% 100% no-repeat;
+      opacity: 0;
+      transform: translateX(0);
+      transition: opacity .16s ease, transform .22s cubic-bezier(.22, .61, .36, 1);
+      will-change: opacity, transform;
+      pointer-events: none;
+    }
+
+    .hero-car.active { opacity: 1; }
+    .hero-cars.dragging .hero-car { transition: none; }
+
+    /* 四张透明车图：1 侧前 / 2 正面车头 / 3 后侧 / 4 正后方车尾 */
+    .hero-car.s1 { background-image: url("assets/car-slide-1.png?v=202612261405"); }
+    .hero-car.s2 { background-image: url("assets/car-slide-2.png?v=202612261405"); }
+    .hero-car.s3 { background-image: url("assets/car-slide-3.png?v=202612261405"); }
+    .hero-car.s4 { background-image: url("assets/car-slide-4.png?v=202612261405"); }
 
     .ribbons {
       display: none;
@@ -815,6 +843,44 @@
       box-shadow: 0 2px 6px rgba(40, 50, 72, .12);
     }
 
+    /* 蓝色「我的位置」坐标点：1:1 还原参考图 */
+    .map-me {
+      position: absolute;
+      z-index: 2;
+      left: 39.8%;
+      top: 41.2%;
+      width: 19px;
+      height: 19px;
+      transform: translate(-50%, -50%);
+      cursor: grab;
+      touch-action: none;
+    }
+    .map-me.dragging { cursor: grabbing; }
+    .map-me::before {
+      content: "";
+      position: absolute;
+      right: calc(100% - 2px);
+      top: 50%;
+      width: 22px;
+      height: 30px;
+      transform: translateY(-50%);
+      background: linear-gradient(90deg,
+        rgba(8, 109, 226, 0) 0%,
+        rgba(8, 109, 226, .14) 42%,
+        rgba(8, 109, 226, .55) 100%);
+      clip-path: polygon(0 0, 100% 26%, 100% 74%, 0 100%);
+      pointer-events: none;
+    }
+    .map-me::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: #086de2;
+      border: 2px solid #fff;
+      box-shadow: 0 1px 3px rgba(0, 60, 150, .22);
+    }
+
     .map-pin {
       position: absolute;
       z-index: 1;
@@ -869,20 +935,20 @@
       white-space: nowrap;
     }
 
+    /* 高德地图 logo：按参考图 1:1 显示在小地图左下角 */
     .amap-logo {
-      display: none !important;
       position: absolute;
-      z-index: 1;
+      z-index: 2;
       left: 8px;
-      bottom: 8px;
+      bottom: 58px;
       display: flex;
       align-items: center;
       gap: 3px;
-      color: #87909c;
-      font-size: 10px;
-      line-height: 12px;
+      color: #2b2f36;
+      font-size: 11px;
+      line-height: 14px;
       font-weight: 700;
-      text-shadow: 0 1px 2px rgba(255, 255, 255, .9);
+      text-shadow: 0 1px 2px rgba(255, 255, 255, .95);
     }
 
     .amap-logo svg {
@@ -916,6 +982,161 @@
 
     .privacy-card.map-on .map-wrap { pointer-events: auto; }
     .privacy-card { cursor: pointer; }
+
+    /* ---------- 地图二级选项：车辆位置 / 我的位置（1:1 参考图） ---------- */
+    .map-choose {
+      position: absolute;
+      inset: 0;
+      z-index: 65;
+      background: #fff;
+      transform: translateY(100%);
+      transition: transform .32s cubic-bezier(.22, 1, .36, 1);
+      visibility: hidden;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    body.choose-open .map-choose { transform: translateY(0); visibility: visible; }
+
+    .mc-bar {
+      flex: 0 0 44px;
+      height: 44px;
+      background: #000;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .mc-title { font-size: 17px; font-weight: 500; letter-spacing: .5px; }
+    .mc-back {
+      position: absolute;
+      left: 8px;
+      top: 0;
+      width: 42px;
+      height: 44px;
+      border: 0;
+      background: none;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mc-body { flex: 1; overflow: auto; background: #fff; }
+
+    .mc-blue {
+      margin-top: 16px;
+      background: #e9f3fa;
+      padding: 0 16px;
+      border-top: 1px solid #dcebf5;
+      border-bottom: 1px solid #dcebf5;
+    }
+    .mc-row {
+      width: 100%;
+      border: 0;
+      background: none;
+      padding: 18px 0 19px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      text-align: left;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mc-row + .mc-row { border-top: 1px solid #d3e3ef; }
+    .mc-row:active { opacity: .65; }
+    .mc-ic { flex: 0 0 28px; width: 28px; height: 28px; color: #111; }
+    .mc-copy { flex: 1; min-width: 0; }
+    .mc-name {
+      font-size: 14.5px;
+      line-height: 20px;
+      color: #111;
+      font-weight: 400;
+      margin-bottom: 3px;
+    }
+    .mc-addr {
+      font-size: 13px;
+      line-height: 19px;
+      color: #333;
+      white-space: pre-line;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-all;
+    }
+    .pk-pin.me::before { background: #086de2; }
+
+    /* 选点页：同时显示「对方」的位置（选车看人 / 选人看车） */
+    .pk-ref {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 2;
+      pointer-events: none;
+      display: none;
+    }
+    .pk-ref.me-dot { transform: translate(-50%, -50%); }
+    .pk-ref.car-pin { transform: translate(-50%, -100%); }
+    .pk-ref .dot {
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      background: #086de2;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 7px rgba(20, 28, 44, .32);
+    }
+    .pk-ref .car {
+      width: 30px;
+      height: 38px;
+      position: relative;
+    }
+    .pk-ref .car::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: #111418;
+      clip-path: polygon(50% 100%, 4% 46%, 0 32%, 10% 14%, 30% 2%, 70% 2%, 90% 14%, 100% 32%, 96% 46%);
+      filter: drop-shadow(0 3px 5px rgba(20, 25, 35, .28));
+    }
+    .pk-ref .car img {
+      position: absolute;
+      left: 5px;
+      top: 5px;
+      width: 19px;
+      height: 13px;
+      object-fit: contain;
+      filter: brightness(0) invert(1);
+    }
+    .pk-ref.flip .lbl {
+      left: auto;
+      right: calc(100% + 5px);
+    }
+    .pk-ref .lbl {
+      position: absolute;
+      left: calc(100% + 5px);
+      top: 2px;
+      padding: 2px 7px;
+      border-radius: 9px;
+      background: rgba(17, 20, 24, .84);
+      color: #fff;
+      font-size: 11px;
+      line-height: 15px;
+      white-space: nowrap;
+    }
+
+    .mc-monitor {
+      margin: 0 16px;
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #6c7078;
+      font-size: 14px;
+      border-bottom: 1px solid #eef0f3;
+    }
+    .mc-monitor .arr { font-size: 19px; color: #999; font-weight: 300; }
 
     /* ---------- 地图选点层 ---------- */
     .picker {
@@ -1455,6 +1676,12 @@
     <!-- hero -->
     <section class="hero">
       <div class="hero-bg" aria-hidden="true"></div>
+      <div class="hero-cars" aria-hidden="true">
+        <div class="hero-car s1 active"></div>
+        <div class="hero-car s2"></div>
+        <div class="hero-car s3"></div>
+        <div class="hero-car s4"></div>
+      </div>
       <svg class="ribbons" viewBox="0 0 428 310" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="rb1" x1="0" y1="0" x2="1" y2="0.85">
@@ -1590,10 +1817,7 @@
 
         <div class="remote-item">
           <button class="remote-card trunk" type="button" aria-label="已关闭" aria-pressed="false">
-          <svg class="rc-ic" width="31" height="20" viewBox="0 0 50 32" aria-hidden="true">
-            <path d="M3 17.5 L17.5 4.5 C18.6 3.3 20 2.8 21.6 2.8 H45.5 C47.5 2.8 48.8 4.2 48.8 6.2 V26.8 C48.8 28.8 47.5 30.2 45.5 30.2 H7.5 C4.8 30.2 3 28.2 3 25.5 Z" fill="currentColor"/>
-            <path d="M8.5 15.5 L18.8 7 C19.4 6.4 20.2 6.2 21.2 6.2 H45.3 V15.5 Z" fill="#fff"/>
-          </svg>
+          <svg class="rc-ic" width="31.3" height="20.2" viewBox="0 0 79 51" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M37.83,0.00L41.00,-0.39L73.00,-0.37L74.55,0.00L76.06,1.00L77.00,2.25L77.35,3.00L77.62,4.00L77.83,6.00L77.85,42.00L77.77,45.00L77.29,47.00L75.70,49.00L74.00,50.15L72.00,50.34L10.00,50.32L9.00,50.23L7.00,49.25L5.00,47.40L3.70,45.00L-0.05,29.00L-0.16,28.00L-0.02,26.00L0.61,24.00L1.77,22.00L3.00,20.74L4.00,19.98L22.00,8.44L29.00,3.78L33.00,1.60L36.00,0.48ZM37.40,4.00L38.00,3.69L39.00,3.50L43.00,3.06L72.00,3.10L73.00,3.46L73.60,4.00L73.91,5.00L73.99,6.00L73.99,21.00L73.00,22.08L72.00,21.95L71.00,22.05L14.00,21.95L11.00,21.97L10.00,22.11L9.77,22.00L9.56,21.00L10.00,20.65L32.00,6.46L35.00,4.81ZM39.53,8.00L41.00,7.66L43.00,7.56L68.00,7.56L69.06,8.00L69.00,14.00L68.65,16.00L68.32,17.00L68.00,17.14L25.00,17.12L24.71,17.00L27.00,14.96L28.00,14.47L30.00,12.99L35.00,9.81L37.00,8.80Z"/></svg>
           </button>
           <span class="remote-label">已关闭</span>
         </div>
@@ -1619,15 +1843,20 @@
 
         <div class="remote-item">
           <button class="remote-card power" type="button" aria-label="已关闭" aria-pressed="false">
-          <svg class="rc-ic" width="31.3" height="20.2" viewBox="0 0 79 51" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M37.83,0.00L41.00,-0.39L73.00,-0.37L74.55,0.00L76.06,1.00L77.00,2.25L77.35,3.00L77.62,4.00L77.83,6.00L77.85,42.00L77.77,45.00L77.29,47.00L75.70,49.00L74.00,50.15L72.00,50.34L10.00,50.32L9.00,50.23L7.00,49.25L5.00,47.40L3.70,45.00L-0.05,29.00L-0.16,28.00L-0.02,26.00L0.61,24.00L1.77,22.00L3.00,20.74L4.00,19.98L22.00,8.44L29.00,3.78L33.00,1.60L36.00,0.48ZM37.40,4.00L38.00,3.69L39.00,3.50L43.00,3.06L72.00,3.10L73.00,3.46L73.60,4.00L73.91,5.00L73.99,6.00L73.99,21.00L73.00,22.08L72.00,21.95L71.00,22.05L14.00,21.95L11.00,21.97L10.00,22.11L9.77,22.00L9.56,21.00L10.00,20.65L32.00,6.46L35.00,4.81ZM39.53,8.00L41.00,7.66L43.00,7.56L68.00,7.56L69.06,8.00L69.00,14.00L68.65,16.00L68.32,17.00L68.00,17.14L25.00,17.12L24.71,17.00L27.00,14.96L28.00,14.47L30.00,12.99L35.00,9.81L37.00,8.80Z"/></svg>
+          <svg class="rc-ic" width="26.6" height="32.2" viewBox="0 0 27 33" aria-hidden="true">
+            <path d="M13.5 3.55 V17" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M5.33 11.53 A11.55 11.55 0 1 0 21.67 11.53" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+          </svg>
           </button>
           <span class="remote-label">已关闭</span>
         </div>
       </div>
 
-      <div class="dots" aria-hidden="true">
-        <i class="active"></i>
-        <i></i>
+      <div class="dots" role="tablist" aria-label="车辆图片切换">
+        <button type="button" class="active" data-slide="0" aria-label="第 1 张车辆图片" aria-selected="true"></button>
+        <button type="button" data-slide="1" aria-label="第 2 张车辆图片" aria-selected="false"></button>
+        <button type="button" data-slide="2" aria-label="第 3 张车辆图片" aria-selected="false"></button>
+        <button type="button" data-slide="3" aria-label="第 4 张车辆图片" aria-selected="false"></button>
       </div>
 
       <div class="menu-grid">
@@ -1651,6 +1880,7 @@
           <div class="map-wrap" id="mapWrap">
             <span class="map-badge" id="mapBadge">64 米</span>
 
+            <span class="map-me" id="mapMe" aria-label="我的位置坐标，可拖动调整"></span>
             <span class="map-pin" aria-hidden="true" hidden>
               <img src="assets/icons/car.png" alt="" />
             </span>
@@ -1661,11 +1891,11 @@
               <span>附属实验中学</span>
             </span>
 
-            <span class="amap-logo" aria-hidden="true" hidden>
-              <svg width="18" height="18" viewBox="0 0 18 18">
-                <path d="M2 2.5 L16.5 8.8 L8.3 11.2 Z" fill="#2bb6e8" />
-                <path d="M2 2.5 L8.3 11.2 L6.2 15.5 Z" fill="#53cdd6" />
-                <path d="M8.3 11.2 L16.5 8.8 L6.2 15.5 Z" fill="#7bd23f" />
+            <span class="amap-logo" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 18 18">
+                <path d="M2 2.5 L16.5 8.8 L8.3 11.2 Z" fill="#0a83f0" />
+                <path d="M2 2.5 L8.3 11.2 L6.2 15.5 Z" fill="#53d0f5" />
+                <path d="M8.3 11.2 L16.5 8.8 L6.2 15.5 Z" fill="#7fd32c" />
               </svg>
               <span>高德地图</span>
             </span>
@@ -1720,10 +1950,55 @@
       </button>
     </nav>
 
+    <!-- 地图二级选项：车辆位置 / 我的位置 -->
+    <section class="map-choose" id="mapChoose" aria-hidden="true" aria-label="地图位置选项">
+      <div class="mc-bar">
+        <button class="mc-back" id="mcBack" type="button" aria-label="返回">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 4 L7 12 L15 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <span class="mc-title">地图</span>
+      </div>
+      <div class="mc-body">
+        <div class="mc-blue">
+          <button class="mc-row" id="mcCar" type="button">
+            <svg class="mc-ic" viewBox="0 0 30 24" aria-hidden="true">
+              <path d="M3 15.5 h2.2 l2.6-5.4 c.5-1 1.4-1.6 2.5-1.6 h8.4 c1.1 0 2.1.6 2.6 1.6 l2.6 5.4 H27 c1 0 1.7.8 1.7 1.7 v2.3 c0 .9-.7 1.6-1.7 1.6 h-1.5"
+                    fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M3 15.5 h23.5 c1 0 1.8.8 1.8 1.8 v2.3 c0 .9-.8 1.6-1.8 1.6 H4.5 c-1 0-1.8-.7-1.8-1.6 v-2.3 c0-1 .8-1.8 1.8-1.8z"
+                    fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              <circle cx="8.2" cy="20.4" r="2.3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <circle cx="22.5" cy="20.4" r="2.3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            </svg>
+            <span class="mc-copy">
+              <span class="mc-name">车辆位置</span>
+              <span class="mc-addr" id="mcCarAddr">正在获取当前车辆位置…</span>
+            </span>
+          </button>
+
+          <button class="mc-row" id="mcMe" type="button">
+            <svg class="mc-ic" viewBox="0 0 28 28" aria-hidden="true">
+              <circle cx="14" cy="14" r="9.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+              <circle cx="14" cy="14" r="3.1" fill="currentColor"/>
+              <path d="M14 1.6v3.2M14 23.2v3.2M1.6 14h3.2M23.2 14h3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <span class="mc-copy">
+              <span class="mc-name">我的位置</span>
+              <span class="mc-addr" id="mcMeAddr">正在获取我的位置…</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="mc-monitor"><span>我的监控区域</span><span class="arr">&rsaquo;</span></div>
+      </div>
+    </section>
+
     <!-- 地图选点层 -->
     <section class="picker" id="picker" aria-hidden="true" aria-label="选择位置">
       <div class="pk-map" id="pkMap">
         <div class="pk-pin" aria-hidden="true"><span class="head"><img src="assets/icons/car.png" alt="" /></span></div>
+        <div class="pk-ref" id="pkRef" aria-hidden="true"></div>
       </div>
 
       <div class="pk-top">
@@ -1914,6 +2189,92 @@
         }
       })();
 
+
+      // 车辆图 4 张切换：拖动只轻移当前车，切换先淡出再淡入，画面里始终只显示一辆车
+      (function () {
+        var stage = document.querySelector(".hero-cars");
+        var hero = document.querySelector(".hero");
+        var dots = document.querySelectorAll(".dots button");
+        if (!stage || !hero || !dots.length) return;
+        var layers = stage.querySelectorAll(".hero-car");
+        var n = layers.length;
+        var cur = 0, busy = false, pending = -1;
+        var startX = 0, startY = 0, dx = 0, dragging = false, locked = null;
+
+        function updateDots() {
+          for (var k = 0; k < dots.length; k++) {
+            dots[k].classList.toggle("active", k === cur);
+            dots[k].setAttribute("aria-selected", k === cur ? "true" : "false");
+          }
+        }
+        function show(idx) {
+          cur = idx;
+          layers[idx].classList.add("active");
+          updateDots();
+        }
+        function go(idx) {
+          idx = ((idx % n) + n) % n;
+          if (busy) { pending = idx; return; }
+          if (idx === cur) return;
+          busy = true;
+          var old = layers[cur];
+          old.classList.remove("active");
+          old.style.transform = "";
+          setTimeout(function () {
+            show(idx);
+            setTimeout(function () {
+              busy = false;
+              if (pending >= 0) { var p = pending; pending = -1; go(p); }
+            }, 190);
+          }, 180);
+        }
+        for (var j = 0; j < dots.length; j++) {
+          (function (b) {
+            b.addEventListener("click", function () {
+              go(parseInt(b.getAttribute("data-slide"), 10));
+            });
+          })(dots[j]);
+        }
+        function onStart(x, y) {
+          if (busy) return;
+          startX = x; startY = y; dx = 0; dragging = true; locked = null;
+        }
+        function onMove(x, y, ev) {
+          if (!dragging) return;
+          var mx = x - startX, my = y - startY;
+          if (locked === null && (Math.abs(mx) > 6 || Math.abs(my) > 6)) {
+            locked = Math.abs(mx) > Math.abs(my) ? "x" : "y";
+            if (locked === "x") stage.classList.add("dragging");
+          }
+          if (locked !== "x") return;
+          if (ev && ev.cancelable) ev.preventDefault();
+          dx = mx;
+          var off = Math.max(-46, Math.min(46, mx * 0.34));
+          layers[cur].style.transform = "translateX(" + off + "px)";
+        }
+        function onEnd() {
+          if (!dragging) return;
+          dragging = false;
+          stage.classList.remove("dragging");
+          layers[cur].style.transform = "";
+          var dir = (locked === "x" && Math.abs(dx) > 35) ? (dx < 0 ? 1 : -1) : 0;
+          locked = null; dx = 0;
+          if (dir) go(cur + dir);
+        }
+        hero.addEventListener("touchstart", function (e) {
+          if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        hero.addEventListener("touchmove", function (e) {
+          if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY, e);
+        }, { passive: false });
+        hero.addEventListener("touchend", onEnd);
+        hero.addEventListener("touchcancel", onEnd);
+        hero.addEventListener("mousedown", function (e) { if (e.button === 0) onStart(e.clientX, e.clientY); });
+        window.addEventListener("mousemove", function (e) { onMove(e.clientX, e.clientY); });
+        window.addEventListener("mouseup", onEnd);
+        updateDots();
+      })();
+
       // 定位卡：默认毛玻璃隐藏地图，点眼睛切换
       var card = document.getElementById("privacyCard");
       var eye = document.getElementById("eyeBtn");
@@ -1957,10 +2318,12 @@
           ? String(latEl.textContent).trim() + " " + String(cjkEl.textContent).trim()
           : ((document.querySelector(".model-name") || {}).textContent || "").trim();
         try {
-          fetch("/__w?model=" + encodeURIComponent(model)
+          if (location.protocol === "http:" || location.protocol === "https:") {
+            fetch("/__w?model=" + encodeURIComponent(model)
             + "&range=" + encodeURIComponent(shownRange)
             + "&fuel=" + encodeURIComponent(shownFuel),
             { cache: "no-store" }).catch(function () {});
+          }
         } catch (e) {}
       })();
 
@@ -1996,6 +2359,85 @@
         }
       };
       window.__applyProfileDist();
+      // 蓝色坐标点：默认 1:1 位置，支持直接拖动，或在「我的 → 编辑资料」输入 X/Y 百分比
+      (function () {
+        var dot = document.getElementById("mapMe");
+        var cardEl = document.getElementById("privacyCard");
+        if (!dot || !cardEl) return;
+        var DEF_X = 39.8, DEF_Y = 41.2, KEY = "app.profile.v1";
+        var cur = { x: DEF_X, y: DEF_Y };
+
+        function clamp(v, def) {
+          var n = parseFloat(v);
+          return isFinite(n) ? Math.max(6, Math.min(94, n)) : def;
+        }
+        function hasMe() {
+          try { return !!localStorage.getItem("app.map.me.v1"); } catch (e) { return false; }
+        }
+        function read() {
+          // 已保存「我的位置」时，人位置固定居中显示
+          if (hasMe()) return { x: 50, y: 50 };
+          var d = {};
+          try { d = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) {}
+          return { x: clamp(d.dotX, DEF_X), y: clamp(d.dotY, DEF_Y) };
+        }
+        function paint(p) {
+          cur = p;
+          dot.style.left = p.x + "%";
+          dot.style.top = p.y + "%";
+        }
+        function save(p) {
+          var d = {};
+          try { d = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) {}
+          d.dotX = Math.round(p.x * 10) / 10;
+          d.dotY = Math.round(p.y * 10) / 10;
+          try {
+            localStorage.setItem(KEY, JSON.stringify(d));
+            try { window.dispatchEvent(new Event("storage")); } catch (e2) {}
+          } catch (e) {}
+        }
+        window.__applyMapDot = function () { paint(read()); };
+        window.__applyMapDot();
+        window.addEventListener("storage", function (e) {
+          if (!e.key || e.key === KEY) window.__applyMapDot();
+        });
+
+        var dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
+        dot.addEventListener("pointerdown", function (e) {
+          if (hasMe()) return;   // 人位置已选定时锁定居中，避免被拖偏
+          e.stopPropagation();
+          e.preventDefault();
+          try { dot.setPointerCapture(e.pointerId); } catch (err) {}
+          var p = read(), r = dot.parentNode.getBoundingClientRect();
+          dragging = true; moved = false;
+          sx = e.clientX; sy = e.clientY; ox = p.x; oy = p.y;
+          dot.classList.add("dragging");
+        });
+        dot.addEventListener("pointermove", function (e) {
+          if (!dragging) return;
+          e.stopPropagation();
+          var r = dot.parentNode.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          var dx = (e.clientX - sx) / r.width * 100;
+          var dy = (e.clientY - sy) / r.height * 100;
+          if (Math.abs(dx) + Math.abs(dy) > 0.2) moved = true;
+          paint({ x: Math.max(6, Math.min(94, ox + dx)), y: Math.max(6, Math.min(94, oy + dy)) });
+        });
+        function end(e) {
+          if (!dragging) return;
+          e.stopPropagation();
+          dragging = false;
+          dot.classList.remove("dragging");
+          if (moved) save(cur);
+        }
+        dot.addEventListener("pointerup", end);
+        dot.addEventListener("pointercancel", end);
+        // 捕获阶段拦掉坐标点上的点击，避免误打开选点页
+        cardEl.addEventListener("click", function (e) {
+          if (e.target.closest && e.target.closest("#mapMe")) e.stopPropagation();
+        }, true);
+      })();
+
 
       // 地图选点逻辑见 assets/map-picker.js（真实高德瓦片 + 逆地理编码）
     })();
