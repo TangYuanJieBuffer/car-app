@@ -847,7 +847,7 @@
     }
     .map-me.dragging { cursor: grabbing; }
     .map-me::before {
-      content: none;
+      content: "";
       position: absolute;
       right: calc(100% - 2px);
       top: 50%;
@@ -866,8 +866,9 @@
       position: absolute;
       inset: 0;
       border-radius: 50%;
-      background: #2f80ed url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M12 3.4l2.5 5.5 6 .6-4.5 4 1.3 5.9L12 16.6 6.7 19.4 8 13.5 3.5 9.5l6-.6z'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
-      box-shadow: 0 1px 3px rgba(0, 60, 150, .25);
+      background: #086de2;
+      border: 2px solid #fff;
+      box-shadow: 0 1px 3px rgba(0, 60, 150, .22);
     }
 
     .map-pin {
@@ -1541,15 +1542,15 @@
       white-space: nowrap;
     }
 
-    /* 胶囊下方：屏外下一张卡片露出的灰色头部（参考图 1080 系 44,2159 → 1080,2217 原样裁切，
-       含左侧圆角、中间 22px 白隙与右侧被屏边切掉的下一张卡片的露头） */
+    /* 底栏下方：白色大圆角卡片延续到底，两侧浅灰，与页面底色同源无白线 */
     .bottom-strip {
       position: absolute;
-      left: 17.44px;
-      right: 0;
-      bottom: 0;
-      height: 22.99px;
-      background: url("assets/bottom-strip.png") left bottom / 100% 100% no-repeat;
+      left: 18.4px;
+      right: 18.4px;
+      top: 810px;
+      bottom: 8.7px;
+      background: #fff;
+      border-radius: 0 0 22px 22px;
       z-index: 6;
       pointer-events: none;
     }
@@ -1571,9 +1572,8 @@
       /* 视口高于 926px（竖屏手机）时，画布下方多出的高度不允许露深色底：
          只在 --gap 这段高度里画一条由「画布最后一行颜色」淡到页面底色的渐变，无硬边、无条纹。 */
       html, body {
-        background-color: #f8f7f8;
-        /* 画布下方 --gap 高度内：由画布最后一行颜色过渡到页面底色，接缝无硬边、无深色块 */
-        background-image: linear-gradient(180deg, rgb(246, 246, 246) 0%, #f8f7f8 55%, #f8f7f8 100%);
+        background-color: #edeef0;
+        background-image: linear-gradient(180deg, rgb(237, 238, 242) 0%, #edeef0 100%);
         background-repeat: no-repeat;
         background-size: 100% var(--gap, 0px);
         background-position: left bottom;
