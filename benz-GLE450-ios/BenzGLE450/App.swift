@@ -1,29 +1,20 @@
-import SwiftUI
+import UIKit
 import WidgetKit
 
 @main
-struct BenzApp: App {
-    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
 
-    var body: some Scene {
-        WindowGroup {
-            WebRoot()
-                .ignoresSafeArea()
-                .preferredColorScheme(.light)
-        }
-    }
-}
-
-/// 承载 WKWebView，并负责把组件深链转发给网页
-struct WebRoot: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> RootViewController {
-        RootViewController()
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        let w = UIWindow(frame: UIScreen.main.bounds)
+        let vc = RootViewController()
+        w.rootViewController = vc
+        w.makeKeyAndVisible()
+        window = w
+        return true
     }
 
-    func updateUIViewController(_ uiViewController: RootViewController, context: Context) {}
-}
-
-final class AppDelegate: NSObject, UIApplicationDelegate {
     /// 打开 App 或切回前台时立刻重载组件时间线，保证「同步于」时间即时更新
     func applicationDidBecomeActive(_ application: UIApplication) {
         WidgetCenter.shared.reloadAllTimelines()

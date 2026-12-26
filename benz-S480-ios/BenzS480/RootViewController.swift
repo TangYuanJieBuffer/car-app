@@ -91,7 +91,7 @@ final class RootViewController: UIViewController {
     """
 
     /// 让内置 WebView 走页面已有的 standalone / ios-lb 全屏适配：
-    /// 画布铺满整屏、状态栏透明覆盖、顶栏自动避开状态栏，上下不留白边，
+    /// 画布铺满整屏、状态栏透明覆盖、顶栏自动避开状态栏，顶部无接缝、底部显示系统返回栏，
     /// 同时系统状态栏与 Home 指示栏照常显示。
     private static let standaloneShim = """
     (function () {
@@ -118,10 +118,30 @@ final class RootViewController: UIViewController {
     })();
     """
 
+    /// 仅 IPA 内隐藏 WebClip 专用的 18px 顶部补色带（.ios-sb-band），
+    /// 避免与全屏 WebView 的深色渐变顶部之间出现硬接缝；网页源文件与 WebClip 不受影响。
+    private static let hideSBBandShim = """
+    (function () {
+      function add() {
+        if (!document.head || document.getElementById('__hide_sb_band')) return;
+        var s = document.createElement('style');
+        s.id = '__hide_sb_band';
+        s.textContent = '.ios-sb-band{display:none !important;}';
+        document.head.appendChild(s);
+      }
+      add();
+      try {
+        var mo = new MutationObserver(add);
+        if (document.documentElement) mo.observe(document.documentElement, { childList: true, subtree: true });
+        document.addEventListener('DOMContentLoaded', function () { add(); mo.disconnect(); });
+      } catch (e) {}
+    })();
+    """
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        view.backgroundColor = .clear // 全屏铺底，系统栏区域不露白边
+        view.backgroundColor = UIColor(red: 237/255, green: 238/255, blue: 242/255, alpha: 1) // #edeef0 浅色底，便于系统在底部绘制黑色 Home 指示条
 
         guard let wwwRoot = Bundle.main.url(forResource: "benz-S480-andr", withExtension: nil) else {
             assertionFailure("www 资源缺失：确认 benz-S480-andr 目录已加入 Copy Bundle Resources")
@@ -135,6 +155,11 @@ final class RootViewController: UIViewController {
 
         schemeHandler = LocalSchemeHandler(root: wwwRoot)
         config.setURLSchemeHandler(schemeHandler, forURLScheme: "app")
+
+        let band = WKUserScript(source: Self.hideSBBandShim,
+                                injectionTime: .atDocumentStart,
+                                forMainFrameOnly: true)
+        config.userContentController.addUserScript(band)
 
         let std = WKUserScript(source: Self.standaloneShim,
                                 injectionTime: .atDocumentStart,
