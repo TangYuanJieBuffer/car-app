@@ -9,7 +9,7 @@ final class RootViewController: UIViewController {
 
     // 显示 iOS 系统顶部状态栏（通知栏）与底部 Home 指示栏（系统返回栏）
     override var prefersStatusBarHidden: Bool { false }
-    override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
     override var prefersHomeIndicatorAutoHidden: Bool { false }
     override var preferredStatusBarUpdateAnimation: UIStatusBarAnimation { .none }
 
@@ -90,10 +90,38 @@ final class RootViewController: UIViewController {
     })();
     """
 
+    /// 让内置 WebView 走页面已有的 standalone / ios-lb 全屏适配：
+    /// 画布铺满整屏、状态栏透明覆盖、顶栏自动避开状态栏，上下不留白边，
+    /// 同时系统状态栏与 Home 指示栏照常显示。
+    private static let standaloneShim = """
+    (function () {
+      try {
+        Object.defineProperty(navigator, 'standalone', {
+          configurable: true,
+          get: function () { return true; }
+        });
+      } catch (e) {}
+      try {
+        var om = window.matchMedia;
+        window.matchMedia = function (q) {
+          if (q && q.indexOf('display-mode: standalone') !== -1) {
+            return {
+              matches: true, media: q, onchange: null,
+              addListener: function () {}, removeListener: function () {},
+              addEventListener: function () {}, removeEventListener: function () {},
+              dispatchEvent: function () { return false; }
+            };
+          }
+          return om.call(window, q);
+        };
+      } catch (e) {}
+    })();
+    """
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        view.backgroundColor = UIColor(red: 0.043, green: 0.047, blue: 0.055, alpha: 1) // #0B0C0E
+        view.backgroundColor = .clear // 全屏铺底，系统栏区域不露白边
 
         guard let wwwRoot = Bundle.main.url(forResource: "benz-S480-andr", withExtension: nil) else {
             assertionFailure("www 资源缺失：确认 benz-S480-andr 目录已加入 Copy Bundle Resources")
@@ -107,6 +135,11 @@ final class RootViewController: UIViewController {
 
         schemeHandler = LocalSchemeHandler(root: wwwRoot)
         config.setURLSchemeHandler(schemeHandler, forURLScheme: "app")
+
+        let std = WKUserScript(source: Self.standaloneShim,
+                                injectionTime: .atDocumentStart,
+                                forMainFrameOnly: true)
+        config.userContentController.addUserScript(std)
 
         let shim = WKUserScript(source: Self.storageShim,
                                 injectionTime: .atDocumentStart,
