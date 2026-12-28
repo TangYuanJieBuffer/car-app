@@ -89,7 +89,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="车控" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>迈巴赫 S 480</title>
+  <title>梅赛德斯-迈巴赫 S 480 4MATIC</title>
   <link rel="stylesheet" href="assets/fonts/fonts.css" />
   <style>
     :root {
@@ -237,8 +237,8 @@
       top: calc(83.9px + var(--lift, 0px));
       left: 19.5px;
       font-family: "Noto Sans SC", sans-serif;
-      font-size: 31px;
-      line-height: 34px;
+      font-size: 27px;
+      line-height: 32px;
       font-weight: 300;
       letter-spacing: 0;
       color: #fff;
@@ -248,16 +248,16 @@
     .model-name .lat {
       display: inline-block;
       font-family: "Noto Serif SC", Georgia, "Times New Roman", serif;
-      font-size: 27.5px;
+      font-size: 21px;
       font-weight: 100;
       letter-spacing: -0.3px;
       word-spacing: -0.5px;
-      transform: scaleX(0.87);
+      transform: scaleX(0.92);
       transform-origin: left center;
     }
 
     .model-name .cjk:first-child { margin-left: 0; }
-    .model-name .cjk + .lat { margin-left: 11px; }
+    .model-name .cjk + .lat { margin-left: 15px; }
 
     .model-name .cjk {
       display: inline-block;
@@ -1741,7 +1741,7 @@
           C 279 190, 342 156, 460 177"/>
       </svg>
 
-      <h1 class="model-name"><span class="cjk">梅赛德斯-迈巴赫</span><span class="lat">S480</span></h1>
+      <h1 class="model-name"><span class="cjk">梅赛德斯-迈巴赫</span><span class="lat">S 480 4MATIC</span></h1>
 
       <div class="range-row">
         <span class="range-num" id="rangeNum">167</span>
@@ -1757,7 +1757,7 @@
       </div>
 
       <div class="car-stage">
-        <img src="assets/car-s480.png" alt="迈巴赫 S 480" />
+        <img src="assets/car-s480.png" alt="梅赛德斯-迈巴赫 S 480 4MATIC" />
       </div>
     </section>
 
@@ -2291,11 +2291,8 @@
         // 并顺带更新组件上的「同步于 …」时间。
         var shownRange = elNum ? String(elNum.textContent).replace(/[^0-9]/g, "") : "";
         var shownFuel = elPct ? String(elPct.textContent).replace(/[^0-9]/g, "") : "";
-        var latEl = document.querySelector(".model-name .lat");
-        var cjkEl = document.querySelector(".model-name .cjk");
-        var model = (latEl && cjkEl)
-          ? String(latEl.textContent).trim() + " " + String(cjkEl.textContent).trim()
-          : ((document.querySelector(".model-name") || {}).textContent || "").trim();
+        var modelEl = document.querySelector(".model-name");
+        var model = modelEl ? modelEl.textContent.replace(/\s+/g, " ").trim() : "梅赛德斯-迈巴赫 S 480 4MATIC";
         try {
           if (location.protocol === "http:" || location.protocol === "https:") {
             fetch("/__w?model=" + encodeURIComponent(model)
