@@ -1,5 +1,6 @@
 import Foundation
 import WebKit
+import WidgetKit
 
 /// app://local/... 的资源拦截器：
 /// 1) 静态文件从 App 包内的 www 目录读出（含 mp4 的 Range 支持，否则 <video> 在 WKWebView 里不播）
