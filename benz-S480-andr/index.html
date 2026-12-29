@@ -877,35 +877,16 @@
       z-index: 1;
       left: 52%;
       top: 45%;
-      width: 34px;
-      height: 44px;
-      transform: translate(-50%, -50%);
-      background: #111418;
-      clip-path: polygon(50% 100%, 4% 46%, 0 32%, 10% 14%, 30% 2%, 70% 2%, 90% 14%, 100% 32%, 96% 46%);
-      filter: drop-shadow(0 3px 4px rgba(20, 25, 35, .25));
+      width: 36px;
+      height: 50px;
+      transform: translate(-50%, -100%);
+      background: url("assets/icons/car_pin.png") center / contain no-repeat;
+      filter: drop-shadow(0 2px 3px rgba(20, 25, 35, .22));
     }
+    .map-pin::before, .map-pin img { display: none !important; }
 
-    .map-pin::before {
-      content: "";
-      position: absolute;
-      left: 5px;
-      top: 5px;
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: #fff;
-    }
-
-    .map-pin img {
-      position: absolute;
-      z-index: 1;
-      left: 8px;
-      top: 8px;
-      width: 18px;
-      height: 13px;
-      object-fit: contain;
-      filter: brightness(0);
-    }
+    /* 彻底隐藏小地图下方的「地图选点」等灰字 */
+    .map-place { display: none !important; }
 
     .map-place {
       position: absolute;
@@ -1080,23 +1061,12 @@
       height: 38px;
       position: relative;
     }
-    .pk-ref .car::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: #111418;
-      clip-path: polygon(50% 100%, 4% 46%, 0 32%, 10% 14%, 30% 2%, 70% 2%, 90% 14%, 100% 32%, 96% 46%);
+    .pk-ref .car {
+      background: url("assets/icons/car_pin.png") center / contain no-repeat;
       filter: drop-shadow(0 3px 5px rgba(20, 25, 35, .28));
     }
-    .pk-ref .car img {
-      position: absolute;
-      left: 5px;
-      top: 5px;
-      width: 19px;
-      height: 13px;
-      object-fit: contain;
-      filter: brightness(0) invert(1);
-    }
+    .pk-ref .car::before { display: none !important; }
+    .pk-ref .car img { display: none !important; }
     .pk-ref.flip .lbl {
       left: auto;
       right: calc(100% + 5px);
@@ -1253,32 +1223,15 @@
       position: absolute;
       left: 50%;
       top: 50%;
-      width: 40px;
-      height: 52px;
+      width: 44px;
+      height: 61px;
       transform: translate(-50%, -100%);
+      background: url("assets/icons/car_pin.png") center / contain no-repeat;
+      filter: drop-shadow(0 3px 5px rgba(20, 25, 35, .28));
       pointer-events: none;
       z-index: 2;
     }
-    .pk-pin::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: #111418;
-      clip-path: polygon(50% 100%, 4% 46%, 0 32%, 10% 14%, 30% 2%, 70% 2%, 90% 14%, 100% 32%, 96% 46%);
-      filter: drop-shadow(0 4px 7px rgba(20, 25, 35, .3));
-    }
-    .pk-pin .head {
-      position: absolute;
-      left: 6px;
-      top: 6px;
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      background: #fff;
-      display: grid;
-      place-items: center;
-    }
-    .pk-pin .head img { width: 20px; height: 13px; object-fit: contain; filter: brightness(0); }
+    .pk-pin::before, .pk-pin .head { display: none !important; }
     .pk-pin::after {
       content: "";
       position: absolute;
@@ -1844,11 +1797,9 @@
         </div>
       </div>
 
-      <div class="dots" role="tablist" aria-label="车辆图片切换">
-        <button type="button" class="active" data-slide="0" aria-label="第 1 张车辆图片" aria-selected="true"></button>
-        <button type="button" data-slide="1" aria-label="第 2 张车辆图片" aria-selected="false"></button>
-        <button type="button" data-slide="2" aria-label="第 3 张车辆图片" aria-selected="false"></button>
-        <button type="button" data-slide="3" aria-label="第 4 张车辆图片" aria-selected="false"></button>
+      <div class="dots" aria-hidden="true">
+        <i class="active"></i>
+        <i></i>
       </div>
 
       <div class="menu-grid">
@@ -2169,27 +2120,19 @@
       })();
 
 
-      // 车辆图 4 张切换：拖动只轻移当前车，切换先淡出再淡入，画面里始终只显示一辆车
+      // 车辆图 4 张切换：拖动只轻移当前车，切换先淡出再淡入，画面里始终只显示一辆车（圆点为固定装饰，不随轮播变化）（圆点为固定装饰，不随轮播变化）
       (function () {
         var stage = document.querySelector(".hero-cars");
         var hero = document.querySelector(".hero");
-        var dots = document.querySelectorAll(".dots button");
-        if (!stage || !hero || !dots.length) return;
+        if (!stage || !hero) return;
         var layers = stage.querySelectorAll(".hero-car");
         var n = layers.length;
         var cur = 0, busy = false, pending = -1;
         var startX = 0, startY = 0, dx = 0, dragging = false, locked = null;
 
-        function updateDots() {
-          for (var k = 0; k < dots.length; k++) {
-            dots[k].classList.toggle("active", k === cur);
-            dots[k].setAttribute("aria-selected", k === cur ? "true" : "false");
-          }
-        }
         function show(idx) {
           cur = idx;
           layers[idx].classList.add("active");
-          updateDots();
         }
         function go(idx) {
           idx = ((idx % n) + n) % n;
@@ -2206,13 +2149,6 @@
               if (pending >= 0) { var p = pending; pending = -1; go(p); }
             }, 190);
           }, 180);
-        }
-        for (var j = 0; j < dots.length; j++) {
-          (function (b) {
-            b.addEventListener("click", function () {
-              go(parseInt(b.getAttribute("data-slide"), 10));
-            });
-          })(dots[j]);
         }
         function onStart(x, y) {
           if (busy) return;
@@ -2251,7 +2187,6 @@
         hero.addEventListener("mousedown", function (e) { if (e.button === 0) onStart(e.clientX, e.clientY); });
         window.addEventListener("mousemove", function (e) { onMove(e.clientX, e.clientY); });
         window.addEventListener("mouseup", onEnd);
-        updateDots();
       })();
 
       // 定位卡：默认毛玻璃隐藏地图，点眼睛切换

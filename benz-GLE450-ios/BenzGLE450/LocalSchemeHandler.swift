@@ -187,6 +187,7 @@ final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
         for item in items {
             if let v = item.value { patch[item.name] = v }
         }
+        patch["syncedAt"] = String(Date().timeIntervalSince1970)
         CarWidgetData.save(patch)
         WidgetCenter.shared.reloadAllTimelines()
         send(task, status: 200, mime: "application/json; charset=utf-8",

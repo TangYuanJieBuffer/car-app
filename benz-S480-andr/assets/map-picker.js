@@ -680,7 +680,7 @@
         cardPin.hidden = false;
         cardPin.style.left = pinX + "%";
         cardPin.style.top = pinY + "%";
-        cardPin.style.transform = "translate(-50%, -92%)";
+        cardPin.style.transform = "translate(-50%, -100%)";
       }
     }
     function applyCard() { paintMini(); }

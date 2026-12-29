@@ -5,6 +5,7 @@ struct CarWidgetData {
     var model: String = "E 300 L 豪华型轿车"
     var range: String = "399"
     var fuel: String = "62%"
+    var syncedAt: Double = 0
 
     static let group = "group.com.benz.demo.e300l.widgetdata"
     static let prefKey = "com_benz_demo_e300l_widget_data"
@@ -21,6 +22,7 @@ struct CarWidgetData {
         d.model = pick("model", d.model)
         d.range = pick("range", d.range)
         d.fuel = pick("fuel", d.fuel)
+        d.syncedAt = Double(dict["syncedAt"] ?? "") ?? 0
         return d
     }
 
@@ -31,6 +33,9 @@ struct CarWidgetData {
         for (k, v) in patch {
             let val = v.trimmingCharacters(in: .whitespacesAndNewlines)
             if !val.isEmpty { dict[k] = val }
+        }
+        if dict["syncedAt"] == nil {
+            dict["syncedAt"] = String(Date().timeIntervalSince1970)
         }
         ud?.set(dict, forKey: prefKey)
         ud?.synchronize()

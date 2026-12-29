@@ -6,7 +6,8 @@ private func wImage(_ name: String) -> Image {
     return Image(name)
 }
 
-private func syncLabel(_ date: Date) -> String {
+private func syncLabel(_ ts: Double) -> String {
+    let date = ts > 0 ? Date(timeIntervalSince1970: ts) : Date()
     let f = DateFormatter()
     f.locale = Locale(identifier: "zh_CN")
     f.dateFormat = "yyyy/MM/dd - HH:mm"
@@ -78,7 +79,7 @@ struct CarWidgetView: View {
                     .lineLimit(1)
                     .offset(x: 305 * s, y: 106 * s)
 
-                Text(syncLabel(entry.date))
+                Text(syncLabel(d.syncedAt))
                     .font(.system(size: 9.2 * s, weight: .light))
                     .foregroundColor(Color.white.opacity(0.62))
                     .frame(width: w - 33 * s, alignment: .trailing)
