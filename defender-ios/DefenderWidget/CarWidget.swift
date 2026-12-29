@@ -67,19 +67,20 @@ struct CarWidgetView: View {
                         .lineLimit(1)
                         .offset(x: 27 * s, y: 162 * s)
 
-                    HStack(alignment: .center, spacing: 9 * s) {
-                        Text(d.lock)
-                            .font(.system(size: 16 * s, weight: .bold))
-                            .foregroundColor(d.lock.hasPrefix("未")
-                                             ? Color(red: 224/255, green: 72/255, blue: 58/255)
-                                             : Color(red: 43/255, green: 47/255, blue: 54/255))
-                            .lineLimit(1)
-                        Text(d.time)
-                            .font(.system(size: 15 * s))
-                            .foregroundColor(Color(red: 134/255, green: 139/255, blue: 150/255))
-                            .lineLimit(1)
-                    }
-                    .offset(x: 51 * s, y: 202 * s)
+                    // 卫士的锁胶囊更窄、时间位于胶囊右侧，独立定位对齐原图
+                    Text(d.lock)
+                        .font(.system(size: 16 * s, weight: .bold))
+                        .foregroundColor(d.lock.hasPrefix("未")
+                                         ? Color(red: 224/255, green: 72/255, blue: 58/255)
+                                         : Color(red: 43/255, green: 47/255, blue: 54/255))
+                        .lineLimit(1)
+                        .offset(x: 60 * s, y: 224 * s)
+
+                    Text(d.time)
+                        .font(.system(size: 15 * s))
+                        .foregroundColor(Color(red: 134/255, green: 139/255, blue: 150/255))
+                        .lineLimit(1)
+                        .offset(x: 131 * s, y: 223 * s)
 
                     Text(d.loc)
                         .font(.system(size: 15 * s))

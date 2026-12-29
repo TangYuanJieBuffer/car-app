@@ -29,11 +29,11 @@ struct CarProvider: TimelineProvider {
 private func numLine(_ value: String, _ unit: String, _ s: CGFloat) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 1 * s) {
         Text(value)
-            .font(.system(size: 26 * s, weight: .bold))
+            .font(.system(size: 30 * s, weight: .bold))
             .foregroundColor(Color(red: 16/255, green: 18/255, blue: 22/255))
             .lineLimit(1)
         Text(unit)
-            .font(.system(size: 17 * s))
+            .font(.system(size: 20 * s))
             .foregroundColor(Color(red: 150/255, green: 154/255, blue: 162/255))
     }
 }
@@ -52,23 +52,23 @@ struct CarWidgetView: View {
                         .frame(width: geo.size.width, height: geo.size.height)
 
                     Text(d.model)
-                        .font(.system(size: 21 * s, weight: .bold))
+                        .font(.system(size: 28 * s, weight: .bold))
                         .foregroundColor(Color(red: 16/255, green: 18/255, blue: 22/255))
                         .lineLimit(1)
                         .minimumScaleFactor(0.65)
-                        .offset(x: 17 * s, y: 17 * s)
+                        .offset(x: 17 * s, y: 33 * s)
 
                     numLine(d.fuel, "%", s)
                         .frame(width: 135 * s, alignment: .trailing)
-                        .offset(x: 465 * s, y: 112 * s)
+                        .offset(x: 465 * s, y: 113 * s)
 
                     numLine(d.range, "km", s)
                         .frame(width: 150 * s, alignment: .trailing)
-                        .offset(x: 450 * s, y: 165 * s)
+                        .offset(x: 450 * s, y: 164 * s)
 
                     numLine(d.mile, "km", s)
                         .frame(width: 155 * s, alignment: .trailing)
-                        .offset(x: 445 * s, y: 217 * s)
+                        .offset(x: 445 * s, y: 215 * s)
                 }
             }
         }
