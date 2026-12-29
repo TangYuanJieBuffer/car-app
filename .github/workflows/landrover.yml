@@ -1,0 +1,61 @@
+name: LandRover unsigned
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: batch-build
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build (unsigned)
+        working-directory: landrover-ios
+        run: |
+          set -o pipefail
+          xcodegen generate
+          xcodebuild \
+            -project LandRover.xcodeproj \
+            -scheme LandRover \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ../_ci/dd \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee ../_ci/LandRover.build.log
+
+      - name: Package unsigned ipa
+        run: |
+          set -e
+          APP=$(find _ci/dd/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          echo "APP=$APP"
+          rm -rf _ci/Payload
+          mkdir -p _ci/Payload
+          cp -R "$APP" _ci/Payload/
+          find _ci/Payload -type d -name "_CodeSignature" -prune -exec rm -rf {} + 2>/dev/null || true
+          find _ci/Payload -type d -name "SC_Info" -prune -exec rm -rf {} + 2>/dev/null || true
+          find _ci/Payload -name "CodeResources" -delete 2>/dev/null || true
+          find _ci/Payload -name "embedded.mobileprovision" -delete 2>/dev/null || true
+          ( cd _ci && zip -qry LandRover-unsigned.ipa Payload )
+          python3 deploy/verify_ipa.py "_ci/LandRover-unsigned.ipa"
+          du -h "_ci/LandRover-unsigned.ipa"
+
+      - name: Upload ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: LandRover-unsigned
+          path: _ci/LandRover-unsigned.ipa
+          if-no-files-found: error

@@ -45,6 +45,8 @@ final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
         guard let url = task.request.url else { return }
         if url.path == "/__act" {
             activate(task, url)
+        } else if url.path == "/__w" {
+            syncWidget(task, url)
         } else {
             serve(task, url)
         }
@@ -131,6 +133,20 @@ final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
                           data: payload ?? Data(), extra: ["Cache-Control": "no-store"])
             }
         }.resume()
+    }
+
+    // MARK: - 桌面组件数据同步（对应安卓 /__w）
+
+    private func syncWidget(_ task: WKURLSchemeTask, _ url: URL) {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        var patch: [String: String] = [:]
+        for item in items {
+            if let v = item.value { patch[item.name] = v }
+        }
+        CarWidgetData.save(patch)
+        WidgetCenter.shared.reloadAllTimelines()
+        send(task, status: 200, mime: "application/json; charset=utf-8",
+             data: Data("{\"ok\":true}".utf8), extra: ["Cache-Control": "no-store"])
     }
 
     // MARK: - 回包

@@ -34,6 +34,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.landrover.demo.lr
         PRODUCT_NAME: LandRoverApp
         INFOPLIST_FILE: LandRover/Info.plist
+        CODE_SIGN_ENTITLEMENTS: LandRover/LandRover.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
@@ -56,6 +57,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.landrover.demo.lr.widget
         PRODUCT_NAME: LandRoverWidget
         INFOPLIST_FILE: LandRoverWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: LandRoverWidget/LandRoverWidget.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
         GENERATE_INFOPLIST_FILE: NO

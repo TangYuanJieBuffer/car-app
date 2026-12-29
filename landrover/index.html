@@ -200,12 +200,12 @@
       }
       renderStatus();
 
-      // ---- 同步到 Android 桌面小组件（同源 /__w，由原生落 SharedPreferences）----
+      // ---- 同步到桌面小组件（同源 /__w：安卓落 SharedPreferences，iOS 落 App Group 并刷新 Widget）----
       function syncWidget() {
         try {
-          // 仅 APK 内（https://app.local，由原生拦截 /__w）才发同步请求；
-          // 本地 file:// 预览或网页部署时没有该接口，发了必报错（file:///E:/_w、404），直接跳过
-          if (location.host !== 'app.local') return;
+          // 仅 App 内（安卓 https://app.local 或 iOS app://local，由原生拦截 /__w）才发同步；
+          // 本地 file:// 预览或网页部署时没有该接口，直接跳过
+          if (location.host !== 'app.local' && location.host !== 'local') return;
           var d = load();
           var ts = parseInt(localStorage.getItem(LOCK_KEY) || '0', 10) || 0;
           var q = 'name=' + encodeURIComponent(d.model)
