@@ -2296,7 +2296,7 @@
           ? String(latEl.textContent).trim() + " " + String(cjkEl.textContent).trim()
           : ((document.querySelector(".model-name") || {}).textContent || "").trim();
         try {
-          if (location.protocol === "http:" || location.protocol === "https:") {
+          if (location.protocol === "app:" || location.host === "app.local") {
             fetch("/__w?model=" + encodeURIComponent(model)
             + "&range=" + encodeURIComponent(shownRange)
             + "&fuel=" + encodeURIComponent(shownFuel),

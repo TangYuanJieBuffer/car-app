@@ -34,6 +34,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.benz.demo.gle450
         PRODUCT_NAME: BenzGLE450
         INFOPLIST_FILE: BenzGLE450/Info.plist
+        CODE_SIGN_ENTITLEMENTS: BenzGLE450/BenzGLE450.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
@@ -56,6 +57,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.benz.demo.gle450.widget
         PRODUCT_NAME: BenzGLE450Widget
         INFOPLIST_FILE: BenzGLE450Widget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: BenzGLE450Widget/BenzGLE450Widget.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
         GENERATE_INFOPLIST_FILE: NO

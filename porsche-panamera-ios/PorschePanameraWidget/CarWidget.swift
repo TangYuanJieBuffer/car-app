@@ -1,32 +1,75 @@
 import SwiftUI
 import WidgetKit
 
-// 组件图片走 Assets.car（UIImage(named:)），散装 PNG 会静默空白
 private func wImage(_ name: String) -> Image {
     if let ui = UIImage(named: name) { return Image(uiImage: ui) }
     return Image(name)
 }
 
-struct CarEntry: TimelineEntry { let date: Date }
+struct CarEntry: TimelineEntry {
+    let date: Date
+    let data: CarWidgetData
+}
 
 struct CarProvider: TimelineProvider {
-    func placeholder(in context: Context) -> CarEntry { CarEntry(date: Date()) }
-    func getSnapshot(in context: Context, completion: @escaping (CarEntry) -> Void) { completion(CarEntry(date: Date())) }
+    func placeholder(in context: Context) -> CarEntry {
+        CarEntry(date: Date(), data: CarWidgetData())
+    }
+    func getSnapshot(in context: Context, completion: @escaping (CarEntry) -> Void) {
+        completion(CarEntry(date: Date(), data: CarWidgetData.load()))
+    }
     func getTimeline(in context: Context, completion: @escaping (Timeline<CarEntry>) -> Void) {
-        let next = Calendar.current.date(byAdding: .minute, value: 30, to: Date()) ?? Date()
-        completion(Timeline(entries: [CarEntry(date: Date())], policy: .after(next)))
+        let now = Date()
+        let next = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now
+        completion(Timeline(entries: [CarEntry(date: now, data: CarWidgetData.load())],
+                            policy: .after(next)))
+    }
+}
+
+private func numLine(_ value: String, _ unit: String, _ s: CGFloat) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 1 * s) {
+        Text(value)
+            .font(.system(size: 26 * s, weight: .bold))
+            .foregroundColor(Color(red: 16/255, green: 18/255, blue: 22/255))
+            .lineLimit(1)
+        Text(unit)
+            .font(.system(size: 17 * s))
+            .foregroundColor(Color(red: 150/255, green: 154/255, blue: 162/255))
     }
 }
 
 struct CarWidgetView: View {
     var entry: CarEntry
+
     var body: some View {
         GeometryReader { geo in
-            // preview 图就是安卓组件渲染成品，铺满即 1:1；整块透明热区点回 App
+            let s = geo.size.width / 620.0
+            let d = entry.data
             Link(destination: URL(string: "panamerademo://")!) {
-                wImage("widget_bg")
-                    .resizable()
-                    .frame(width: geo.size.width, height: geo.size.height)
+                ZStack(alignment: .topLeading) {
+                    wImage("widget_bg_clean")
+                        .resizable()
+                        .frame(width: geo.size.width, height: geo.size.height)
+
+                    Text(d.model)
+                        .font(.system(size: 21 * s, weight: .bold))
+                        .foregroundColor(Color(red: 16/255, green: 18/255, blue: 22/255))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .offset(x: 17 * s, y: 17 * s)
+
+                    numLine(d.fuel, "%", s)
+                        .frame(width: 135 * s, alignment: .trailing)
+                        .offset(x: 465 * s, y: 112 * s)
+
+                    numLine(d.range, "km", s)
+                        .frame(width: 150 * s, alignment: .trailing)
+                        .offset(x: 450 * s, y: 165 * s)
+
+                    numLine(d.mile, "km", s)
+                        .frame(width: 155 * s, alignment: .trailing)
+                        .offset(x: 445 * s, y: 217 * s)
+                }
             }
         }
     }
@@ -44,9 +87,9 @@ struct CarWidget: Widget {
         StaticConfiguration(kind: kind, provider: CarProvider()) { entry in
             if #available(iOS 17.0, *) {
                 CarWidgetView(entry: entry)
-                    .containerBackground(for: .widget) { Color.black }
+                    .containerBackground(for: .widget) { Color.white }
             } else {
-                CarWidgetView(entry: entry).background(Color.black)
+                CarWidgetView(entry: entry).background(Color.white)
             }
         }
         .configurationDisplayName("保时捷车控")

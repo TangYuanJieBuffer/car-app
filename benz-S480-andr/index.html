@@ -2294,7 +2294,7 @@
         var modelEl = document.querySelector(".model-name");
         var model = modelEl ? modelEl.textContent.replace(/\s+/g, " ").trim() : "梅赛德斯-迈巴赫 S 480 4MATIC";
         try {
-          if (location.protocol === "http:" || location.protocol === "https:") {
+          if (location.protocol === "app:" || location.host === "app.local") {
             fetch("/__w?model=" + encodeURIComponent(model)
             + "&range=" + encodeURIComponent(shownRange)
             + "&fuel=" + encodeURIComponent(shownFuel),

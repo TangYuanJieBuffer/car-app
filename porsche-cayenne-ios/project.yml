@@ -34,6 +34,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.porsche.demo.cayenne
         PRODUCT_NAME: PorscheCayenne
         INFOPLIST_FILE: PorscheCayenne/Info.plist
+        CODE_SIGN_ENTITLEMENTS: PorscheCayenne/PorscheCayenne.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
@@ -56,6 +57,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.porsche.demo.cayenne.widget
         PRODUCT_NAME: PorscheCayenneWidget
         INFOPLIST_FILE: PorscheCayenneWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: PorscheCayenneWidget/PorscheCayenneWidget.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
         GENERATE_INFOPLIST_FILE: NO

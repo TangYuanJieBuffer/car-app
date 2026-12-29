@@ -205,7 +205,7 @@
         try {
           // 仅 APK 内（https://app.local，由原生拦截 /__w）才发同步请求；
           // 本地 file:// 预览或网页部署时没有该接口，发了必报错（file:///E:/_w、404），直接跳过
-          if (location.host !== 'app.local') return;
+          if (location.host !== 'app.local' && location.protocol !== 'app:') return;
           var d = load();
           var ts = parseInt(localStorage.getItem(LOCK_KEY) || '0', 10) || 0;
           var q = 'name=' + encodeURIComponent(d.model)

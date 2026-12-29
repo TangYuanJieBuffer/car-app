@@ -34,6 +34,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.porsche.demo.panamera
         PRODUCT_NAME: PorschePanamera
         INFOPLIST_FILE: PorschePanamera/Info.plist
+        CODE_SIGN_ENTITLEMENTS: PorschePanamera/PorschePanamera.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
@@ -56,6 +57,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.porsche.demo.panamera.widget
         PRODUCT_NAME: PorschePanameraWidget
         INFOPLIST_FILE: PorschePanameraWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: PorschePanameraWidget/PorschePanameraWidget.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
         GENERATE_INFOPLIST_FILE: NO

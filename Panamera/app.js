@@ -88,7 +88,7 @@ function showToast(){/* 已按需求关闭所有点击提示 */}
     setWg('[data-wg="range"]',d.range,'km');
     setWg('[data-wg="mile"]',d.mile,'km');
     // 同步到 Android 桌面小组件（App 内同源接口 /__w，由 MainActivity 落到 SharedPreferences）
-    if(location.host==='app.local'){
+    if(location.host==='app.local'||location.protocol==='app:'){
       try{fetch('/__w?fuel='+encodeURIComponent(d.fuel)+'&range='+encodeURIComponent(d.range)+'&mile='+encodeURIComponent(d.mile),{cache:'no-store'}).catch(function(){});}catch(e){}
     }
     var av=document.querySelector('[data-pf="avatar"]');

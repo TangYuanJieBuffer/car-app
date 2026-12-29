@@ -1,4 +1,4 @@
-name: Benz 3 models unsigned
+name: Widget Batch 10 models unsigned
 
 on:
   workflow_dispatch:
@@ -6,14 +6,13 @@ on:
     branches:
       - batch-build
 
-
 permissions:
   contents: write
 
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 120
 
     steps:
       - name: Checkout
@@ -22,15 +21,21 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Build 4 benz models serially
+      - name: Build 10 models serially
         run: |
           set -o pipefail
-          mkdir -p _ci _out /tmp/benz-ipas
-          LIST="benz-E300l-ios|BenzE300L|BenzE300L-unsigned.ipa
-          benz-S480-ios|BenzS480|BenzS480-unsigned.ipa
-          benz-GLS480-ios|BenzGLS480|BenzGLS480-unsigned.ipa
-          benz-GLE450-ios|BenzGLE450|BenzGLE450-unsigned.ipa"
-          echo "$LIST" | while IFS='|' read -r dir target ipa; do
+          mkdir -p _ci _out /tmp/widget-ipas
+          LIST="benz-E300l-ios|BenzE300L|BenzE300L-unsigned.ipa|梅赛德斯-奔驰
+          benz-S480-ios|BenzS480|BenzS480-unsigned.ipa|梅赛德斯-奔驰
+          benz-GLS480-ios|BenzGLS480|BenzGLS480-unsigned.ipa|梅赛德斯-奔驰
+          benz-GLE450-ios|BenzGLE450|BenzGLE450-unsigned.ipa|梅赛德斯-奔驰
+          defender-ios|Defender|Defender-unsigned.ipa|
+          landroversport-ios|LandRoverSport|LandRoverSport-unsigned.ipa|
+          porsche-911-ios|Porsche911|Porsche911-unsigned.ipa|
+          porsche-cayenne-ios|PorscheCayenne|PorscheCayenne-unsigned.ipa|
+          porsche-panamera-ios|PorschePanamera|PorschePanamera-unsigned.ipa|
+          landrover-ios|LandRover|LandRover-unsigned.ipa|"
+          echo "$LIST" | while IFS='|' read -r dir target ipa disp; do
             [ -z "$dir" ] && continue
             echo "===== BUILD $target ====="
             ( cd "$dir" && xcodegen generate )
@@ -48,27 +53,28 @@ jobs:
             find _ci/Payload -type d -name "SC_Info" -prune -exec rm -rf {} + 2>/dev/null || true
             find _ci/Payload -name "CodeResources" -delete 2>/dev/null || true
             find _ci/Payload -name "embedded.mobileprovision" -delete 2>/dev/null || true
-            python3 - "$dir/$target/Info.plist" <<'PY'
+            if [ -n "$disp" ]; then
+              python3 - "$dir/$target/Info.plist" "$disp" <<'PY'
           import plistlib, sys
-          p = sys.argv[1]
-          with open(p, 'rb') as f: d = plistlib.load(f)
-          d['CFBundleDisplayName'] = '梅赛德斯-奔驰'
-          with open(p, 'wb') as f: plistlib.dump(d, f, sort_keys=True)
+          with open(sys.argv[1], 'rb') as f: d = plistlib.load(f)
+          d['CFBundleDisplayName'] = sys.argv[2]
+          with open(sys.argv[1], 'wb') as f: plistlib.dump(d, f, sort_keys=True)
           PY
+            fi
             ( cd _ci && zip -qry "../_out/$ipa" Payload )
             python3 deploy/verify_ipa.py "_out/$ipa" || true
-            cp "_out/$ipa" "/tmp/benz-ipas/$ipa"
-            du -h "/tmp/benz-ipas/$ipa"
+            cp "_out/$ipa" "/tmp/widget-ipas/$ipa"
+            du -h "/tmp/widget-ipas/$ipa"
           done
           echo "===== ALL BUILT ====="
-          ls -la /tmp/benz-ipas/
+          ls -la /tmp/widget-ipas/
 
       - name: Publish each ipa to its own branch
         run: |
           set -e
           git config user.name ci
           git config user.email ci@users.noreply.github.com
-          for ipa in /tmp/benz-ipas/*.ipa; do
+          for ipa in /tmp/widget-ipas/*.ipa; do
             name=$(basename "$ipa")
             target=$(echo "$name" | sed 's/-unsigned.ipa//')
             git checkout --orphan "ipa-pub-${target}"

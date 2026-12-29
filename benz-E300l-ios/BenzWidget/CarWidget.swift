@@ -1,16 +1,10 @@
 import SwiftUI
 import WidgetKit
-import UIKit
 
-// 组件运行在独立进程，SwiftUI 的 Image("name") 只认编译后的 Assets.car。
-// 统一走 UIImage(named:)（命中 Assets.car），再退回 Image(name)。
 private func wImage(_ name: String) -> Image {
     if let ui = UIImage(named: name) { return Image(uiImage: ui) }
     return Image(name)
 }
-
-// MARK: - 数据（底图已擦除写死的旧日期，时间由 entry.date 动态渲染，每分钟自动走）
-struct CarEntry: TimelineEntry { let date: Date }
 
 private func syncLabel(_ date: Date) -> String {
     let f = DateFormatter()
@@ -19,26 +13,32 @@ private func syncLabel(_ date: Date) -> String {
     return "同步于 " + f.string(from: date)
 }
 
+struct CarEntry: TimelineEntry {
+    let date: Date
+    let data: CarWidgetData
+}
+
 struct CarProvider: TimelineProvider {
-    func placeholder(in context: Context) -> CarEntry { CarEntry(date: Date()) }
+    func placeholder(in context: Context) -> CarEntry {
+        CarEntry(date: Date(), data: CarWidgetData())
+    }
     func getSnapshot(in context: Context, completion: @escaping (CarEntry) -> Void) {
-        completion(CarEntry(date: Date()))
+        completion(CarEntry(date: Date(), data: CarWidgetData.load()))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<CarEntry>) -> Void) {
         let now = Date()
         let cal = Calendar.current
-        // 预生成未来 60 分钟每分钟一条，时间自动更新；到期后系统再请求新时间线
         var entries: [CarEntry] = []
         var cur = cal.date(bySetting: .second, value: 0, of: now) ?? now
+        let d = CarWidgetData.load()
         for _ in 0..<60 {
-            entries.append(CarEntry(date: cur))
+            entries.append(CarEntry(date: cur, data: d))
             cur = cal.date(byAdding: .minute, value: 1, to: cur) ?? cur
         }
         completion(Timeline(entries: entries, policy: .after(cur)))
     }
 }
 
-// MARK: - 视图（1:1：整图铺满，图为官方组件渲染成品；底部 4 个图标位置叠透明热区保留点击）
 struct CarWidgetView: View {
     var entry: CarEntry
 
@@ -46,27 +46,37 @@ struct CarWidgetView: View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
-            let s = w / 338.0
+            let s = w / 902.0
+            let d = entry.data
             ZStack(alignment: .topLeading) {
-                wImage("widget_bg")
-                    .resizable()
-                    .frame(width: w, height: h)
-
-                // 底部 4 个入口：4 等分中心正好对齐图里锁/车门/行程/电源图标
-                VStack(spacing: 0) {
-                    Spacer()
-                    HStack(spacing: 0) {
-                        hotLink("lock")
-                        hotLink("door")
-                        hotLink("window")
-                        hotLink("engine")
-                    }
-                    .frame(width: w, height: h * 0.24) // 覆盖图标所在底部区域
+                Link(destination: URL(string: "benzdemo://")!) {
+                    wImage("widget_bg_clean")
+                        .resizable()
+                        .frame(width: w, height: h)
                 }
-                .frame(width: w, height: h)
+                Text(d.model)
+                    .font(.system(size: 26 * s, weight: .light))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                    .offset(x: 24 * s, y: 17 * s)
 
-                // 「同步于」时间：底图已擦除固定旧日期，按 entry.date 动态渲染到原位置
-                // 原图时间在 902x410 底图上宽 299px / 距右 45px；缩至 9.2pt 并显式缩进，避免溢出右边框
+                HStack(alignment: .center, spacing: 0) {
+                    Text(d.range + " 公里")
+                        .font(.system(size: 26 * s, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Rectangle()
+                        .fill(Color.white.opacity(0.45))
+                        .frame(width: 1.3 * s, height: 28 * s)
+                        .padding(.horizontal, 14 * s)
+                    Text(d.fuel)
+                        .font(.system(size: 26 * s, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                }
+                .offset(x: 88 * s, y: 63 * s)
+
                 Text(syncLabel(entry.date))
                     .font(.system(size: 9.2 * s, weight: .light))
                     .foregroundColor(Color.white.opacity(0.62))
@@ -75,45 +85,32 @@ struct CarWidgetView: View {
             }
         }
     }
-
-    private func hotLink(_ name: String) -> some View {
-        Link(destination: URL(string: "benzdemo://act?name=\(name)")!) {
-            Rectangle().fill(Color.clear)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
 }
 
-// MARK: - 组件声明
 struct CarWidget: Widget {
     let kind: String = "CarWidget"
-
     var body: some WidgetConfiguration {
         if #available(iOS 17.0, *) {
             return configuration.contentMarginsDisabled()
         }
         return configuration
     }
-
     private var configuration: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: CarProvider()) { entry in
             if #available(iOS 17.0, *) {
                 CarWidgetView(entry: entry)
-                    .containerBackground(for: .widget) { Color(red: 0.043, green: 0.047, blue: 0.055) }
+                    .containerBackground(for: .widget) { Color.black }
             } else {
-                CarWidgetView(entry: entry)
-                    .background(Color(red: 0.043, green: 0.047, blue: 0.055))
+                CarWidgetView(entry: entry).background(Color.black)
             }
         }
         .configurationDisplayName("奔驰车控")
-        .description("车辆状态、里程与远程控制入口")
+        .description("车辆状态与远程控制入口")
         .supportedFamilies([.systemMedium])
     }
 }
 
 @main
-struct BenzWidgetBundle: WidgetBundle {
-    var body: some Widget {
-        CarWidget()
-    }
+struct CarWidgetBundle: WidgetBundle {
+    var body: some Widget { CarWidget() }
 }

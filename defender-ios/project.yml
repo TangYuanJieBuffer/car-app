@@ -34,6 +34,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.landrover.demo.defender
         PRODUCT_NAME: DefenderApp
         INFOPLIST_FILE: Defender/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Defender/Defender.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
@@ -56,6 +57,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.landrover.demo.defender.widget
         PRODUCT_NAME: DefenderWidget
         INFOPLIST_FILE: DefenderWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: DefenderWidget/DefenderWidget.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
         GENERATE_INFOPLIST_FILE: NO

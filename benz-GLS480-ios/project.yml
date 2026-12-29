@@ -34,6 +34,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.benz.demo.gls480
         PRODUCT_NAME: BenzGLS480
         INFOPLIST_FILE: BenzGLS480/Info.plist
+        CODE_SIGN_ENTITLEMENTS: BenzGLS480/BenzGLS480.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
@@ -56,6 +57,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.benz.demo.gls480.widget
         PRODUCT_NAME: BenzGLS480Widget
         INFOPLIST_FILE: BenzGLS480Widget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: BenzGLS480Widget/BenzGLS480Widget.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
         GENERATE_INFOPLIST_FILE: NO
